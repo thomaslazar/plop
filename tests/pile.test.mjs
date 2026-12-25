@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, createWorld, addBody, removeBody, step, outline, centre, contacts, startMerge, spawnY}
+import {JAR, RADII, TOUCH, createWorld, addBody, removeBody, step, outline, centre, contacts, startMerge, spawnY}
   from '../src/body.js';
-import {area, overlap, SEEDS, run, pile, assertSound} from './shape.mjs';
+import {area, overlap, sharedEdge, SEEDS, run, pile, assertSound} from './shape.mjs';
 
 for (const seed of SEEDS) test(`40 slimes come to rest without tangling, seed ${seed}`, () => {
   const {world, events} = pile(seed, {each: w => assertSound(w)});
@@ -85,16 +85,19 @@ test('contacts lists touching pairs, closest first', () => {
   assert.deepEqual(contacts(world), []);
 });
 
-test('large and small slimes share an edge without gap or overlap', () => {
-  for (const small of [0, 2, 4]) {
-    const world = createWorld();
-    const big = addBody(world, 8, 100, 280, 0), s = addBody(world, small, 296 - RADII[small], 300, 0);
-    // Pushes the small one against the big one.
-    addBody(world, 6, 230, 200, 0);
-    run(world, 4);
-    assert.ok(overlap(world) < 0.6, `overlap ${overlap(world)}`);
-    assert.ok(contacts(world).length >= 2, `${big.id} ${s.id}: ${contacts(world)}`);
-  }
+for (const small of [0, 2, 4]) test(`large and small share an edge without gap or overlap, level ${small}`, () => {
+  // Two large ones fill the width, the small one is pressed into the dip between them.
+  const world = createWorld(), r = RADII[8], x = JAR.w / 2;
+  const big = addBody(world, 8, x - r, JAR.h - r, 0);
+  addBody(world, 8, x + r, JAR.h - r, 0);
+  const s = addBody(world, small, x, JAR.h - 2 * r - RADII[small], 0);
+  addBody(world, 6, x, JAR.h - 2 * r - 2 * RADII[small] - RADII[6], 0);
+  run(world, 4);
+  assert.ok(contacts(world).some(pair => pair.includes(big.id) && pair.includes(s.id)), `${contacts(world)}`);
+  assert.ok(overlap(world) < 0.6, `overlap ${overlap(world)}`);
+  const {length, gap} = sharedEdge(outline(s), outline(big), TOUCH);
+  assert.ok(length > RADII[small] / 2, `shared edge of ${length}`);
+  assert.ok(gap < 2, `gap ${gap}`);
 });
 
 test('a new slime starts at a fixed height, or above whatever is in the way', () => {

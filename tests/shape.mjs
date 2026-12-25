@@ -101,6 +101,35 @@ export function overlap(world) {
   return most;
 }
 
+// The stretch of p that touches q, from its first touching place to its last: its length and the widest gap in it.
+export function sharedEdge(p, q, touch) {
+  const gaps = [];
+  for (let i = 0, h = p.length - 2; i < p.length; h = i, i += 2) {
+    const dx = p[i] - p[h], dy = p[i + 1] - p[h + 1], count = Math.ceil(Math.hypot(dx, dy));
+    for (let k = 0; k < count; k++) gaps.push(distance(p[h] + dx * k / count, p[h + 1] + dy * k / count, q));
+  }
+  // The longest way round without touching is the outside, the rest is shared.
+  const n = gaps.length, first = gaps.findIndex(d => d <= touch);
+  if (first < 0) return {length: 0, gap: Infinity};
+  let last = first, from = first, free = 0;
+  for (let k = first + 1; k <= first + n; k++) if (gaps[k % n] <= touch) {
+    if (k - last > free) { free = k - last; from = k % n; }
+    last = k;
+  }
+  const shared = Array.from({length: n - free + 1}, (_, k) => gaps[(from + k) % n]);
+  return {length: shared.length, gap: Math.max(...shared)};
+}
+// Distance from a place to an outline.
+function distance(x, y, q) {
+  let near = Infinity;
+  for (let j = 0, h = q.length - 2; j < q.length; h = j, j += 2) {
+    const dx = q[j] - q[h], dy = q[j + 1] - q[h + 1];
+    const t = Math.min(1, Math.max(0, ((x - q[h]) * dx + (y - q[h + 1]) * dy) / (dx * dx + dy * dy || 1)));
+    near = Math.min(near, Math.hypot(q[h] + t * dx - x, q[h + 1] + t * dy - y));
+  }
+  return near;
+}
+
 export const seconds = s => Math.round(s / STEP);
 export const SEEDS = [1, 2, 3, 4, 5, 6];
 
