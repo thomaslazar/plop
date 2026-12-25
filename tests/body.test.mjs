@@ -32,14 +32,14 @@ test('a fall from the rim to the floor takes about half a second', () => {
 for (const level of LEVELS) test(`level ${level} lands, squashes, jiggles and comes to rest`, () => {
   const {world, body} = drop(level), r = RADII[level];
   let squash = 0, swings = 0, last = 0, rising = false, still, moved = 0;
-  const events = run(world, 4, i => {
+  const events = run(world, 4.5, i => {
     const p = outline(body), b = box(p), ratio = b.w / b.h;
     squash = Math.max(squash, ratio);
     // Count swings of the shape that are big enough to see.
     if (rising ? ratio < last - 0.02 : ratio > last + 0.02) { rising = !rising; swings++; last = ratio; }
     else if (rising ? ratio > last : ratio < last) last = ratio;
-    if (i === seconds(2.5)) still = p.slice();
-    if (i > seconds(2.5)) for (let k = 0; k < p.length; k++) moved = Math.max(moved, Math.abs(p[k] - still[k]));
+    if (i === seconds(3.5)) still = p.slice();
+    if (i > seconds(3.5)) for (let k = 0; k < p.length; k++) moved = Math.max(moved, Math.abs(p[k] - still[k]));
   });
   const b = box(outline(body));
   assert.ok(squash >= 1.1, `squash ${squash}`);
@@ -58,7 +58,7 @@ for (const level of LEVELS) test(`level ${level} stays inside, smooth and untang
       const p = outline(body), {min, max} = bends(p);
       assertInside(p);
       assert.ok(!crosses(p), 'outline crosses itself');
-      assert.ok(min > -30 && max < 95, `bend ${min} to ${max} at x ${x}`);
+      assert.ok(min > -30 && max < 105, `bend ${min} to ${max} at x ${x}`);
     });
   }
 });

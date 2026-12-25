@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, createWorld, outline, contacts, startMerge} from '../src/body.js';
+import {JAR, createWorld, removeBody, outline, contacts, startMerge} from '../src/body.js';
 import {area, depth, random, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
 
 for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`, () => {
@@ -28,7 +28,9 @@ for (const [seed, low, high, drops, most] of ROUNDS) {
     const note = () => { before = world.bodies.filter(b => b.landed && !b.merge).map(b => ({b, vx: b.vx, vy: b.vy})); };
     // How many merge is chance: a round with few goes on a little longer, so that every seed checks enough of them.
     for (let i = 0; i < drops || merges <= 0.6 * drops && i < 1.2 * drops; i++) {
-      if (world.bodies.length < most) spawn(world, low + Math.floor(next() * (high - low + 1)), next() * JAR.w);
+      // A full jar in which nothing merges any more loses its oldest slime, so that every round goes on.
+      if (world.bodies.length >= most) removeBody(world, world.bodies[0].id);
+      spawn(world, low + Math.floor(next() * (high - low + 1)), next() * JAR.w);
       note();
       run(world, 0.2, () => {
         assertSound(world, 6);

@@ -13,7 +13,8 @@ const GRAIN = 2;        // how finely the skins are searched for the shared edge
 const CROWD = 3;        // no corner this close to the opening, in steps of GRAIN
 const PLOP = [72, 84];  // radius of the biggest pair when it has joined, and when it vanishes
 const CARRY = 400;      // top speed of a joined slime, units/s
-const SHOCK = 160;      // how hard a plop shakes the others, units/s
+const SHOCK = 0.2;      // how far a plop squeezes the others, share of the radius
+const JOIN = 0.9;       // how fast a joined slime goes on squeezing itself, shares of the radius per second
 const TURNS = 24;       // directions tried on each side for the line between two slimes
 const LEAST = 0.02;     // smallest angle between neighbouring points of a merging slime, in radians
 
@@ -160,7 +161,8 @@ export function endMerge(world, b, events) {
     return;
   }
   // The usual number of points, spread evenly along the ring.
-  const {p, v, n} = b;
+  const {p, v, n, merge: m, turnX: c, turnY: s} = b, x = m.fromBX - m.fromAX, y = m.fromBY - m.fromAY;
+  const ax = c * x - s * y, ay = s * x + c * y, k = JOIN / (x * x + y * y);
   b.merge = null;
   setSize(b, b.level);
   const pick = a => b.rest.map((_, i) => {
@@ -168,17 +170,12 @@ export function endMerge(world, b, events) {
     return a[2 * k + h] + (s - k) * (a[2 * ((k + 1) % n) + h] - a[2 * k + h]);
   });
   setSkin(b, pick(p), pick(v));
+  b.wideWay = -k * (ax * ax - ay * ay); b.leanWay = -k * 2 * ax * ay;
   events.push(event('merged', b));
 }
 
 // Sends a wobble through a slime: squeezes it in the direction of x, y without moving it as a whole.
 function shake(b, x, y) {
-  b.calm = 0;
-  const {p, v, n} = b, dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-  const k = SHOCK / b.r * Math.max(0, 1 - d / JAR.h);
-  for (let i = 0; i < 2 * n; i += 2) {
-    const along = (p[i] - b.x) * ux + (p[i + 1] - b.y) * uy, across = (p[i + 1] - b.y) * ux - (p[i] - b.x) * uy;
-    v[i] -= k * (along * ux + across * uy);
-    v[i + 1] -= k * (along * uy - across * ux);
-  }
+  const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1, k = SHOCK * Math.max(0, 1 - d / JAR.h) / d / d;
+  b.wide -= k * (dx * dx - dy * dy); b.lean -= k * 2 * dx * dy;
 }

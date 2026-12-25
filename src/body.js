@@ -11,26 +11,44 @@ export const STEP = 1 / 120;
 
 const GRAVITY = 2900;   // units/s², a fall from the rim to the floor takes half a second
 const ITERATIONS = 4;
-const SHAPE = 19;       // pull to the rest shape, in multiples of GRAVITY / (radius + SMALL): lower is softer
-const SMALL = 8;        // makes the small sizes softer, or they would only buzz; 0 lets all sizes sag alike
+const SHAPE = 11;       // pull to the rest shape, in multiples of GRAVITY / (radius + SMALL): lower is softer
+const SMALL = 8;        // makes the small sizes softer; 0 lets all sizes sag alike
 const GRIP = 34;        // the pull while merging, in multiples of GRAVITY / radius: firm, or neighbours flatten a half
-const WOBBLE = 0.1;     // damping ratio of the wobble: lower jiggles longer
+const WOBBLE = 0.6;     // damping ratio of the quick wobble of the skin: lower buzzes longer
+// The slow swing between wide and tall: every hit stretches the rest shape, which then swings back to round.
+const SPLASH = 0.0003;  // stretch per unit/s of a hit
+const MILD = 50;        // changes of speed up to this in one step are no hit, units/s
+const MOST = 0.24;      // greatest stretch, share of the radius
+const SWING = 0.9;      // period in seconds, plus SLOWER per unit of radius
+const SLOWER = 0.005;
+const TIRE = 0.9;       // how fast the swing dies down, per second
+const CROWDED = 2.5;    // the same for a slime that touches others
+const EASED = 0.03;     // a slime does not sleep before its swing is this small
 const EDGE = 0.1;       // how firmly an edge returns to its length, per iteration
 export const CORE = 0.6;       // firm core, share of the radius
 export const ORDER = 1;        // smallest angle between neighbouring points seen from the hub, in radians / points
-const SMOOTH = 0.5;     // evens out dents between neighbouring points
-const FRICTION = 0.4;
-const DRAG = 25;        // slows sliding and rolling on the floor, per second
-const ROLL = 10;        // the same on other slimes
-const BOUNCE = 2.5;     // slows bouncing on the floor and with it the jiggle after landing, per second
-const STILL = 5;        // a slime with no point faster than this stays put, units/s
+const SMOOTH = 0.4;     // evens out dents between neighbouring points
+// Two slimes press into each other by this share of the smaller radius at most, or small ones would dig through
+// between others. The stretch of the swing is taken into account.
+const DENT = 0.16;
+const PRESS = 0.5;      // how firmly they are held at that, per iteration
+const PUSH = 0.4;       // but none is moved further than this by it, units per iteration, plus its own speed
+const SETTLE = 40;      // steps after a merge until this holds fully
+const HEAVY = 0.5;      // each point weighs radius ** HEAVY: at 0 small slimes shove big ones around
+const FRICTION = 0.05;  // on walls and floor
+const DRAG = 0.8;       // slows gliding and rolling on the floor, per second
+const ROLL = 4;         // the same on other slimes
+const BRAKE = 350;      // brings both to a stop, units/s²
+const BOUNCE = 2.5;     // slows bouncing on the floor, per second
+const STILL = 10;       // a slime with no point faster than this stays put, units/s
 const DRIFT = 0.8;      // a slime that stays within this distance for CALM steps falls asleep
 const CALM = 30;
 const JOLT = 100;       // a push that moves a point faster than this wakes it, units/s
-const SOFT = 0.25;      // wobble left per step where a skin presses against another
-const SLIDE = 0.2;      // friction between slimes
+const SOFT = .25;      // wobble left per step where a skin presses against another
+const SLIDE = .8;      // friction between slimes
 const FALL = 1600;      // top falling speed, units/s: 13 units per step, so nothing passes through a small slime
 const JUMP = 15;        // no point moves further than this in one step
+const HIT = 250;        // most that one step may change the speed of a slime slower than this, units/s
 const LIFT = 200;       // no slime rises faster than this, units/s, and no merge pushes one faster in any direction
 export const TOUCH = 1;        // skins this close touch
 const GAP = 2;          // between a new slime and the rim or the slime under it
@@ -49,6 +67,7 @@ export function addBody(world, level, x, y, vy) {
   setSize(body, level);
   x = startX(level, x);
   setSkin(body, body.rest.map((v, i) => v + (i % 2 ? y : x)), body.rest.map((_, i) => i % 2 ? vy : 0));
+  body.firm = 1;
   world.bodies.push(body);
   world.quiet = 0;
   return body;
@@ -67,6 +86,7 @@ export function setSize(b, level) {
   const n = 12 + 2 * level, r = RADII[level], ring = ringRadius(r, n);
   b.level = level; b.n = n; b.r = r;
   b.core = CORE * r;
+  b.light = r ** -HEAVY;                // how easily a point is moved
   b.order = ORDER / n;
   b.hubX = b.hubY = 0;  // from the centre to the place the skin runs round in order
   b.area = Math.PI * r * r;
@@ -84,6 +104,9 @@ export function setSkin(b, p, v) {
   b.prev = p.slice();                   // points before the step
   b.v = v;
   b.spot = p.slice();                   // where it was last seen moving
+  b.firm = 0;                           // how far DENT holds, 0 to 1
+  b.wide = b.lean = 0;                  // stretch along x (negative: along y) and along the falling diagonal
+  b.wideWay = b.leanWay = 0;            // their speeds
   b.calm = 0;                           // steps since then
   b.pressed = new Uint8Array(b.n);      // which points push against another slime
   findCentre(b);
@@ -161,9 +184,15 @@ function predict(b) {
   const l = Math.sqrt(c * c + s * s) || 1, even = SMOOTH / STEP;
   const pull = (b.merge ? GRIP / b.r : SHAPE / (b.r + SMALL)) * GRAVITY * STEP;
   c /= l; s /= l;
+  b.give = PUSH + Math.sqrt(b.vx * b.vx + b.vy * b.vy) * STEP / ITERATIONS;
+  if (!b.merge) b.firm = Math.min(1, b.firm + 1 / SETTLE);
   b.turnX = c; b.turnY = s;
   b.fromX = b.x; b.fromY = b.y;
   b.nudged = false;
+  // The rest shape, turned and stretched by the swing without changing its area.
+  const {wide, lean} = b, keep = 1 / Math.sqrt(1 - wide * wide - lean * lean);
+  const t11 = keep * ((1 + wide) * c + lean * s), t12 = keep * (lean * c - (1 + wide) * s);
+  const t21 = keep * (lean * c + (1 - wide) * s), t22 = keep * ((1 - wide) * c - lean * s);
   // The top speed holds for the slime as a whole.
   const slow = Math.min(0, FALL - b.vy);
   // Offset of each point from its place in the round shape: pulled to zero, and to the average of its neighbours.
@@ -171,7 +200,7 @@ function predict(b) {
   // Starts two points early to fill in the two before the first.
   for (let k = -4; k < m; k += 2) {
     const j = (k + 2 + m) % m;
-    const jx = p[j] - b.x - c * rest[j] + s * rest[j + 1], jy = p[j + 1] - b.y - s * rest[j] - c * rest[j + 1];
+    const jx = p[j] - b.x - t11 * rest[j] - t12 * rest[j + 1], jy = p[j + 1] - b.y - t21 * rest[j] - t22 * rest[j + 1];
     if (k >= 0) {
       v[k] += even * ((hx + jx) / 2 - x) - pull * x;
       v[k + 1] += even * ((hy + jy) / 2 - y) - pull * y + GRAVITY * STEP + slow;
@@ -265,6 +294,10 @@ function holdLift(b) {
     const most = Math.max(LIFT, Math.sqrt(b.vx * b.vx + b.vy * b.vy) + GRAVITY * STEP) * STEP;
     if (way > most) shift(b, x * (most / way - 1), y * (most / way - 1));
   }
+  // A hit shoves a resting slime over a few steps, not at once.
+  const x = b.x - b.fromX - b.vx * STEP, y = b.y - b.fromY - b.vy * STEP, way = Math.sqrt(x * x + y * y);
+  const most = Math.max(HIT, Math.sqrt(b.vx * b.vx + b.vy * b.vy)) * STEP;
+  if (way > most) shift(b, x * (most / way - 1), y * (most / way - 1));
   const back = b.fromY - LIFT * STEP - b.y;
   if (back > 0) shift(b, 0, back);
 }
@@ -438,27 +471,32 @@ function holdSkins(bodies, events) {
     const mx = x - prev[i] - s * (q[g] - from[g]) - t * (q[h] - from[h]);
     const my = y - prev[i + 1] - s * (q[g + 1] - from[g + 1]) - t * (q[h + 1] - from[h + 1]);
     const most = SLIDE * depth, way = mx * ny - my * nx, slide = way > most ? most : way < -most ? -most : way;
-    const share = 1 / (1 + s * s + t * t);
+    const wa = a.light, wb = b.light, share = 1 / (wa + wb * (s * s + t * t));
     const px = (nx * depth - ny * slide) * share, py = (ny * depth + nx * slide) * share;
-    p[i] = x + px; p[i + 1] = y + py;
-    q[g] -= s * px; q[g + 1] -= s * py;
-    q[h] -= t * px; q[h + 1] -= t * py;
+    p[i] = x + wa * px; p[i + 1] = y + wa * py;
+    q[g] -= wb * s * px; q[g + 1] -= wb * s * py;
+    q[h] -= wb * t * px; q[h + 1] -= wb * t * py;
     a.pressed[i >> 1] = b.pressed[g >> 1] = b.pressed[h >> 1] = 1;
   }
 }
 
-// Cores never overlap: moves both slimes as a whole, the lighter one more.
+// Cores never overlap, and two slimes come no closer than DENT allows: moves both as a whole, the lighter one more.
 function holdCores(bodies) {
   for (const b of bodies) findCentre(b);
   for (let k = 0; k < closes; k += 2) {
     const a = bodies[close[k]], b = bodies[close[k + 1]];
-    const r = a.core + b.core, dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
+    const core = a.core + b.core, dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
+    // Their radii in this direction, with the stretch of the swing.
+    const c = (dx * dx - dy * dy) / d, s = 2 * dx * dy / d;
+    const near = a.r * (1 + a.wide * c + a.lean * s) + b.r * (1 + b.wide * c + b.lean * s) - DENT * Math.min(a.r, b.r);
+    const r = a.merge || b.merge ? core : core + a.firm * b.firm * Math.max(0, near - core);
     if (d >= r * r || d === 0) continue;
     if (a.merge) b.nudged = true;
     if (b.merge) a.nudged = true;
-    const push = (r / Math.sqrt(d) - 1) / (a.n + b.n);
-    shift(a, dx * push * b.n, dy * push * b.n);
-    shift(b, -dx * push * a.n, -dy * push * a.n);
+    const wa = a.light / a.n, wb = b.light / b.n, w = wa + wb, l = Math.sqrt(d);
+    const push = Math.max(core - l, Math.min(PRESS * (r - l), a.give * w / wa, b.give * w / wb)) / l / w;
+    shift(a, dx * push * wa, dy * push * wa);
+    shift(b, -dx * push * wb, -dy * push * wb);
   }
 }
 
@@ -546,6 +584,26 @@ function rub(b, i, nx, ny, depth) {
   p[i + 1] -= nx * back;
 }
 
+// The slow swing. dx, dy is how much the speed of the slime has just changed: a hit stretches it across that direction.
+// Returns whether the swing has died down.
+function swing(b, dx, dy) {
+  const hit = Math.sqrt(dx * dx + dy * dy), beat = 2 * Math.PI / (SWING + SLOWER * b.r);
+  const crowded = b.pressed.includes(1);
+  if (!b.asleep) {
+    const tire = 1 - 2 * (crowded ? CROWDED : TIRE) * STEP;
+    b.wideWay = (b.wideWay - beat * beat * b.wide * STEP) * tire;
+    b.leanWay = (b.leanWay - beat * beat * b.lean * STEP) * tire;
+    b.wide += b.wideWay * STEP; b.lean += b.leanWay * STEP;
+  }
+  if (hit > MILD) {
+    const k = SPLASH * (hit - MILD) / hit / hit;
+    b.wide += k * (dy * dy - dx * dx); b.lean -= k * 2 * dx * dy;
+  }
+  const size = Math.sqrt(b.wide * b.wide + b.lean * b.lean);
+  if (size > MOST) { b.wide *= MOST / size; b.lean *= MOST / size; }
+  return size + Math.sqrt(b.wideWay * b.wideWay + b.leanWay * b.leanWay) / beat < EASED;
+}
+
 // New speeds from the movement. The wobble is always damped, moving and turning as a whole only on
 // the floor or on other slimes.
 function finish(b) {
@@ -566,7 +624,8 @@ function finish(b) {
   }
   // Asleep: once it has hardly moved for a while, only a real push wakes it, not the trembling of a single point.
   let calm = b.calm >= CALM && fastest < JOLT * JOLT && vx * vx + vy * vy < STILL * STILL * n * n;
-  if (b.grounded && !b.merge && (calm || fastest < STILL * STILL)) {
+  const eased = b.merge || swing(b, vx / n - b.vx, vy / n - b.vy);
+  if (b.grounded && !b.merge && eased && (calm || fastest < STILL * STILL)) {
     p.set(prev);
     v.fill(0);
     findCentre(b);
@@ -586,7 +645,8 @@ function finish(b) {
     size += x * x + y * y;
   }
   spin /= size;
-  const roll = b.grounded ? Math.exp(-(b.floored ? DRAG : ROLL) * STEP) : 1;
+  const glide = Math.exp(-(b.floored ? DRAG : ROLL) * STEP) - BRAKE * STEP / (Math.abs(vx) + 1e-9);
+  const roll = b.grounded ? Math.max(0, glide) : 1;
   const bounce = b.grounded ? Math.exp(-BOUNCE * STEP) : 1;
   const keep = Math.exp(-2 * WOBBLE * Math.sqrt(SHAPE * GRAVITY / (b.r + SMALL)) * STEP);
   for (let i = 0; i < 2 * n; i += 2) {
