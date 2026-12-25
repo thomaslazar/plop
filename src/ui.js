@@ -4,13 +4,12 @@ import {JAR, RADII, STEP, createWorld, addBody, step, outline, contacts, startMe
   from './body.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
+import {startCount, countFrame} from './speed.js';
 
 const SPEED = 600;                     // downward speed of a released slime, units/s
 const WEIGHTS = [30, 25, 20, 15, 10];  // how often levels 0 to 4 drop, in percent
 const FULL = 40;                       // slimes in a filled jar
 const EVERY = 12;                      // steps between two slimes while filling
-const SLOW = 20;                       // a frame is slow after this many ms
-const SETTLE = 1000;                   // ms that do not count after a reset or fill
 const ABOVE = 78, AROUND = 8;          // room over the rim, and beside and under the jar, in jar units
 // Smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint.
 const COLOURS = [[56, 205, 232], [255, 134, 192], [255, 216, 64], [164, 112, 236], [172, 220, 64], [240, 72, 64],
@@ -48,7 +47,6 @@ function tick() {
   if (filling && --wait <= 0) {
     if (world.bodies.length < FULL) { release(pick(chance), chance() * JAR.w); wait = EVERY; }
     else filling = false;
-    restart();
   }
   for (const e of step(world)) if (e.type === 'plop') splash(e);
   // Also looked up while merging is off, so that the time of a filled jar is that of a real one.
@@ -186,32 +184,24 @@ function hanging() {
 }
 
 /* ---------- readout ---------- */
-// Averages since the last reset or fill, because Safari's clock is too coarse for single frames. Only the frame rate
-// is that of the last half second, and physics that of the busiest one, as a jar at rest costs nothing.
-let from, frames, slow, physics, drawing, stepped = 0, last = NaN, shown = 0, shownAt = 0;
-function restart() {
-  from = performance.now() + SETTLE;
-  frames = slow = physics = drawing = 0;
-}
+// Counted since the last press of a button and only while slimes move (see speed.js), because Safari's clock is too
+// coarse for single frames. The frame rate is always that of the last half second.
+let counts, last = NaN, shown = 0, shownAt = 0;
+function restart() { counts = startCount(performance.now()); }
 
-function count(now, stepping, painting) {
-  const gap = now - last;
+function count(now, moved, stepping, painting) {
+  countFrame(counts, {now, gap: now - last, moved, stepping, painting});
   last = now;
-  shown++; stepped += stepping;
-  if (now > from && gap > 0) {
-    frames++;
-    if (gap > SLOW) slow++;
-    drawing += painting;
-  }
+  shown++;
   if (now - shownAt < 500) return;
-  physics = Math.max(physics, stepped / shown);
-  const each = (sum, unit) => (frames ? (sum / frames).toFixed(2) : '–') + unit;
+  const {frames, slow, drawing, physics} = counts;
+  const share = (sum, unit) => (frames ? (sum / frames).toFixed(2) : '–') + unit;
   $('readout').textContent = [
-    `${Math.round(1000 * shown / (now - shownAt))} fps, slow ${each(100 * slow, '%')}`,
-    `physics max ${physics.toFixed(2)} ms, ratio ${+view.ratio.toFixed(2)}`,
-    `draw ${each(drawing, ' ms')}, ${innerWidth} x ${innerHeight}`,
+    `${Math.round(1000 * shown / (now - shownAt))} fps, slow ${share(100 * slow, '%')}`,
+    `physics max ${physics ? physics.toFixed(2) : '–'} ms, ratio ${+view.ratio.toFixed(2)}`,
+    `draw ${share(drawing, ' ms')}, ${innerWidth} x ${innerHeight}`,
     `slimes ${world.bodies.length}${merging ? '' : ', merging off'}`].join('\n');
-  shown = stepped = 0; shownAt = now;
+  shown = 0; shownAt = now;
 }
 
 /* ---------- input ---------- */
@@ -249,17 +239,17 @@ canvas.addEventListener('touchstart', e => e.preventDefault(), {passive: false})
 const clock = {};
 document.addEventListener('visibilitychange', () => {
   letGo();
-  last = NaN; shown = stepped = 0; shownAt = performance.now();
+  last = NaN; shown = 0; shownAt = performance.now();
 });
 
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
-  const start = performance.now();
+  const start = performance.now(), moved = world.quiet < 2;
   for (let due = stepsDue(clock, now); due > 0; due--) tick();
   const middle = performance.now();
   paint();
-  count(now, middle - start, performance.now() - middle);
+  count(now, moved, middle - start, performance.now() - middle);
 }
 
 restart();
