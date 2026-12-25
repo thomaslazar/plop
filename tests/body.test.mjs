@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, RADII, STEP, createWorld, addBody, removeBody, step, outline, centre, top} from '../src/body.js';
+import {box, area, crosses, bends, assertInside} from './shape.mjs';
 
 const LEVELS = RADII.map((_, i) => i);
 const seconds = s => Math.round(s / STEP);
@@ -14,50 +15,6 @@ function run(world, s, each = () => {}) {
   const events = [];
   for (let i = 0; i < seconds(s); i++) { events.push(...step(world)); each(i); }
   return events;
-}
-function box(p) {
-  let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
-  for (let i = 0; i < p.length; i += 2) {
-    l = Math.min(l, p[i]); r = Math.max(r, p[i]); t = Math.min(t, p[i + 1]); b = Math.max(b, p[i + 1]);
-  }
-  return {l, r, t, b, w: r - l, h: b - t};
-}
-function area(p) {
-  let a = 0;
-  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1];
-  return a / 2;
-}
-function crosses(p) {
-  const n = p.length / 2;
-  const side = (a, b, c) => (p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1])
-    - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a]);
-  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
-    const i2 = i + 1, j2 = (j + 1) % n;
-    if (j2 === i) continue;
-    if (side(i, i2, j) * side(i, i2, j2) <= 0 && side(j, j2, i) * side(j, j2, i2) <= 0) return true;
-  }
-  return false;
-}
-// Sharpest corner of the outline, in degrees; inward is negative.
-function bends(p) {
-  const n = p.length;
-  let min = Infinity, max = -Infinity;
-  for (let i = 0; i < n; i += 2) {
-    const a = (i + n - 2) % n, c = (i + 2) % n;
-    const ux = p[i] - p[a], uy = p[i + 1] - p[a + 1], vx = p[c] - p[i], vy = p[c + 1] - p[i + 1];
-    const d = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180 / Math.PI;
-    min = Math.min(min, d); max = Math.max(max, d);
-  }
-  return {min, max};
-}
-function assertInside(p) {
-  const e = 1e-6, c = JAR.corner;
-  for (let i = 0; i < p.length; i += 2) {
-    const x = p[i], y = p[i + 1];
-    assert.ok(x >= -e && x <= JAR.w + e && y <= JAR.h + e, `(${x}, ${y}) is outside the jar`);
-    const dx = Math.max(c - x, x - (JAR.w - c)), dy = y - (JAR.h - c);
-    if (dx > 0 && dy > 0) assert.ok(Math.hypot(dx, dy) <= c + e, `(${x}, ${y}) is outside the corner`);
-  }
 }
 
 test('each radius is under 1.41 times the previous', () => {
@@ -74,7 +31,7 @@ test('a fall from the rim to the floor takes about half a second', () => {
 
 for (const level of LEVELS) test(`level ${level} lands, squashes, jiggles and comes to rest`, () => {
   const {world, body} = drop(level), r = RADII[level];
-  let squash = 0, swings = 0, last = 0, rising = false, settled = 0, still, moved = 0;
+  let squash = 0, swings = 0, last = 0, rising = false, still, moved = 0;
   const events = run(world, 4, i => {
     const p = outline(body), b = box(p), ratio = b.w / b.h;
     squash = Math.max(squash, ratio);

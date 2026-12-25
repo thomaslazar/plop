@@ -22,15 +22,22 @@ Read before changing behaviour:
   and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. There is no page to open
   yet. Avoid ports 8000, 8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`).
+- Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Target: under 0.8.
 
 ## Files
 
-- `src/body.js`: soft-body physics: one slime in the jar so far, no contact between slimes and no merging yet. Pure,
-  allocation-free per slime and step. All tuning numbers are the constants at its top. `outline(body)` returns the live
-  points, not a copy.
-- `tests/body.test.mjs`: tests for `src/body.js`.
+- `src/body.js`: soft-body physics: slimes in the jar, contact between them, where a new slime starts (`spawnY`). Pure,
+  next to no allocation per step. Tuning numbers are the constants at the top of each file. `outline(body)` returns the
+  live points, not a copy.
+- `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
+  - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
+    null for the plop). Ids later in the same list may be gone by then.
+  - The joined slime keeps the first id and replaces both at once. While `body.merge` is set, its outline has more points
+    than usual and `body.merge` has the two old centres for the faces.
+- `tests/`: `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar); `shape.mjs` holds the shared
+  helpers. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
-- `tools/serve.py`: dev server.
+- `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
 - `.github/pull_request_template.md`: change checklist.
 - The planned code layout is in the spec under "Files".

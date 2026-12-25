@@ -4,7 +4,7 @@
 
 - No frameworks, no dependencies, no build step unless a feature truly needs one.
 - Soft-body physics (`src/body.js`), rules (`src/core.js`) and the play log (`src/plays.js`) are pure: no DOM, no
-  storage. The UI renders, animates and saves. All soft-body code stays in `src/body.js`.
+  storage. The UI renders, animates and saves. All soft-body code stays in `src/body.js` and `src/merge.js`.
 - Everything random is seeded, so a round is reproducible. No `Math.random` in `src/`.
 - Every `localStorage` key and cache name starts with `plop-`.
 - Match the surrounding style: compact, terse JS.

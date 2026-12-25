@@ -1,6 +1,9 @@
 // Soft bodies: each slime is a ring of points moved by position-based dynamics.
-// Pure: no DOM, no storage, no randomness.
+// Pure: no DOM, no storage, no randomness. Merging is in merge.js, which also uses this file.
 // x runs from 0 to JAR.w, y points down, 0 is the rim. The side walls go on above the rim without limit.
+
+import {morph, moveCentres, endMerge} from './merge.js';
+export {startMerge} from './merge.js';
 
 export const JAR = {w: 296, h: 360, line: 24, corner: 46};
 export const RADII = [13, 17, 22, 28, 35, 43, 52, 62, 74];
@@ -9,43 +12,78 @@ export const STEP = 1 / 120;
 const GRAVITY = 2900;   // units/s², a fall from the rim to the floor takes half a second
 const ITERATIONS = 4;
 const SHAPE = 17;       // pull to the rest shape, in multiples of GRAVITY / radius, so all sizes sag alike
+const GRIP = 2;         // times firmer while merging, so that neighbours cannot squeeze one half flat
 const WOBBLE = 0.1;     // damping ratio of the wobble: lower jiggles longer
 const EDGE = 0.1;       // how firmly an edge returns to its length, per iteration
-const CORE = 0.6;       // firm core, share of the radius
+export const CORE = 0.6;       // firm core, share of the radius
+export const ORDER = 1;        // smallest angle between neighbouring points seen from the hub, in radians / points
 const SMOOTH = 0.5;     // evens out dents between neighbouring points
 const FRICTION = 0.4;
 const DRAG = 25;        // slows sliding and rolling on the floor, per second
+const ROLL = 10;        // the same on other slimes
 const BOUNCE = 4;       // slows bouncing on the floor, per second
 const STILL = 5;        // a slime with no point faster than this stays put, units/s
+const DRIFT = 0.8;      // a slime that stays within this distance for CALM steps falls asleep
+const CALM = 30;
+const JOLT = 100;       // a push that moves a point faster than this wakes it, units/s
+const SOFT = 0.25;      // wobble left per step where a skin presses against another
+const SLIDE = 0.2;      // friction between slimes
+const FALL = 1600;      // top falling speed, units/s: 13 units per step, so nothing passes through a small slime
+const JUMP = 15;        // no point moves further than this in one step
+const LIFT = 200;       // no slime ever rises faster than this, units/s, so nothing is thrown
+export const TOUCH = 1;        // skins this close touch
+const GAP = 2;          // between a new slime and the rim or the slime under it
+const AROUND = 3;       // edges to look at on both sides for the nearest one
+const REACH = 4;        // how far around a slime to look for points of others, once per step
+// The grid that finds points close to each other; everything above HEAD over the rim is in its top row.
+const CELL = 32, HEAD = 64, COLS = Math.ceil(JAR.w / CELL) + 1, ROWS = Math.ceil((JAR.h + HEAD) / CELL) + 1;
 
 export function createWorld() {
   return {bodies: [], nextId: 1};
 }
 
 export function addBody(world, level, x, y, vy) {
-  const n = 12 + 2 * level, r = RADII[level];
-  // The ring encloses the same area as the circle, so its points lie slightly outside it.
-  const ring = r * Math.sqrt(2 * Math.PI / (n * Math.sin(2 * Math.PI / n)));
-  const body = {
-    id: world.nextId++, level, r, n, landed: false, grounded: false,
-    p: new Float64Array(2 * n),     // points, flat x, y
-    prev: new Float64Array(2 * n),  // points before the step
-    v: new Float64Array(2 * n),
-    rest: new Float64Array(2 * n),  // round shape around 0, 0
-    area: Math.PI * r * r,
-    edge: 2 * ring * Math.sin(Math.PI / n),
-    x: Math.min(Math.max(x, ring), JAR.w - ring), y, vy,
-  };
-  for (let i = 0; i < n; i++) {
-    const a = 2 * Math.PI * i / n;
-    body.rest[2 * i] = ring * Math.cos(a);
-    body.rest[2 * i + 1] = ring * Math.sin(a);
-    body.p[2 * i] = body.x + body.rest[2 * i];
-    body.p[2 * i + 1] = y + body.rest[2 * i + 1];
-    body.v[2 * i + 1] = vy;
-  }
+  const body = {id: world.nextId++, level, vx: 0, vy, landed: false, grounded: false, floored: false, merge: null,
+    turnX: 1, turnY: 0, fromY: y, l: 0, t: 0, rt: 0, bt: 0};
+  setSize(body, level);
+  x = startX(level, x);
+  setSkin(body, body.rest.map((v, i) => v + (i % 2 ? y : x)), body.rest.map((_, i) => i % 2 ? vy : 0));
   world.bodies.push(body);
   return body;
+}
+
+// The ring encloses the same area as the circle, so its points lie slightly outside it.
+export const ringRadius = (r, n) => r * Math.sqrt(2 * Math.PI / (n * Math.sin(2 * Math.PI / n)));
+const startX = (level, x) => {
+  const ring = ringRadius(RADII[level], 12 + 2 * level);
+  return Math.min(Math.max(x, ring), JAR.w - ring);
+};
+
+// Everything about a body that follows from its size.
+export function setSize(b, level) {
+  const n = 12 + 2 * level, r = RADII[level], ring = ringRadius(r, n);
+  b.level = level; b.n = n; b.r = r;
+  b.core = CORE * r;
+  b.order = ORDER / n;
+  b.hubX = b.hubY = 0;  // from the centre to the place the skin runs round in order
+  b.area = Math.PI * r * r;
+  b.edge = 2 * ring * Math.sin(Math.PI / n);
+  b.rest = new Float64Array(2 * n);  // round shape around 0, 0
+  for (let i = 0; i < n; i++) {
+    const a = 2 * Math.PI * i / n;
+    b.rest[2 * i] = ring * Math.cos(a);
+    b.rest[2 * i + 1] = ring * Math.sin(a);
+  }
+}
+
+export function setSkin(b, p, v) {
+  b.p = p;                              // points, flat x, y
+  b.prev = p.slice();                   // points before the step
+  b.v = v;
+  b.spot = p.slice();                   // where it was last seen moving
+  b.calm = 0;                           // steps since then
+  b.pressed = new Uint8Array(b.n);      // which points push against another slime
+  findCentre(b);
 }
 
 export function removeBody(world, id) {
@@ -61,22 +99,39 @@ export function top(body) {
   return y;
 }
 
-// Moves the world on by STEP and returns what happened:
-// {type: 'land', id, level, x, y, speed}: first touch of the floor; x, y is the centre, speed the downward speed.
+// Moves the world on by STEP and returns what happened, x, y being the centre and speed the downward speed:
+// {type: 'land', id, level, x, y, speed}: first touch of the floor or of a slime that has landed.
+// {type: 'merged', ...}: a merge is over, the slime is an ordinary one of the new level.
+// {type: 'plop', ...}: a pair of the biggest has vanished; level is that of the pair.
 export function step(world) {
   const events = [], {bodies} = world;
-  for (const b of bodies) predict(b);
-  for (let k = 0; k < ITERATIONS; k++) for (const b of bodies) {
-    holdArea(b);
-    holdEdges(b);
-    holdCore(b);
-    holdInJar(b, events);
+  for (const b of bodies) {
+    if (b.merge) morph(b);
+    predict(b);
   }
-  for (const b of bodies) finish(b);
+  findNear(bodies);
+  for (let k = 0; k < ITERATIONS; k++) {
+    for (const b of bodies) { holdArea(b); holdEdges(b); }
+    holdSkins(bodies, events);
+    holdCores(bodies);
+    for (const b of bodies) { holdCore(b); holdLift(b); holdInJar(b, events); }
+  }
+  for (const b of bodies) {
+    finish(b);
+    if (b.merge) moveCentres(b);
+  }
+  for (const b of bodies) if (b.merge && b.merge.step === b.merge.steps) endMerge(world, b, events);
   return events;
 }
 
-function findCentre(b) {
+export const event = (type, b) => ({type, id: b.id, level: b.level, x: b.x, y: b.y, speed: Math.max(0, b.vy)});
+function land(b, events) {
+  if (b.landed) return;
+  b.landed = true;
+  events.push(event('land', b));
+}
+
+export function findCentre(b) {
   const {p, n} = b;
   let x = 0, y = 0;
   for (let i = 0; i < 2 * n; i += 2) { x += p[i]; y += p[i + 1]; }
@@ -87,7 +142,8 @@ function findCentre(b) {
 // shape after it would eat up the wobble of the small slimes.
 function predict(b) {
   const {p, prev, v, rest, n} = b, m = 2 * n;
-  b.grounded = false;
+  b.grounded = b.floored = false;
+  b.pressed.fill(0);
   // The turn that fits the round shape best to the skin.
   let c = 0, s = 0;
   for (let i = 0; i < m; i += 2) {
@@ -95,8 +151,13 @@ function predict(b) {
     c += rest[i] * x + rest[i + 1] * y;
     s += rest[i] * y - rest[i + 1] * x;
   }
-  const l = Math.sqrt(c * c + s * s) || 1, pull = SHAPE * GRAVITY / b.r * STEP, even = SMOOTH / STEP;
+  const l = Math.sqrt(c * c + s * s) || 1, even = SMOOTH / STEP;
+  const pull = (b.merge ? GRIP : 1) * SHAPE * GRAVITY / b.r * STEP;
   c /= l; s /= l;
+  b.turnX = c; b.turnY = s;
+  b.fromY = b.y;
+  // The top speed holds for the slime as a whole.
+  const slow = Math.min(0, FALL - b.vy);
   // Offset of each point from its place in the round shape: pulled to zero, and to the average of its neighbours.
   let hx = 0, hy = 0, x = 0, y = 0;
   // Starts two points early to fill in the two before the first.
@@ -105,7 +166,7 @@ function predict(b) {
     const jx = p[j] - b.x - c * rest[j] + s * rest[j + 1], jy = p[j + 1] - b.y - s * rest[j] - c * rest[j + 1];
     if (k >= 0) {
       v[k] += even * ((hx + jx) / 2 - x) - pull * x;
-      v[k + 1] += even * ((hy + jy) / 2 - y) - pull * y + GRAVITY * STEP;
+      v[k + 1] += even * ((hy + jy) / 2 - y) - pull * y + GRAVITY * STEP + slow;
     }
     hx = x; hy = y; x = jx; y = jy;
   }
@@ -147,7 +208,7 @@ function holdEdges(b) {
 
 // The firm core stays in the jar and takes the skin along; the skin never goes inside it.
 function holdCore(b) {
-  const {p, n} = b, r = CORE * b.r, c = Math.max(JAR.corner, r), inner = c - r;
+  const {p, n} = b, r = b.core, c = Math.max(JAR.corner, r), inner = c - r;
   findCentre(b);
   let x = Math.min(Math.max(b.x, r), JAR.w - r), y = Math.min(b.y, JAR.h - r);
   const cx = x < c ? c : x > JAR.w - c ? JAR.w - c : x, dx = x - cx, dy = y - (JAR.h - c);
@@ -164,6 +225,227 @@ function holdCore(b) {
       p[i] = x + ex * k; p[i + 1] = y + ey * k;
     }
   }
+  // A merging slime needs more care: the two sides of its notch lie close together.
+  for (let k = b.merge ? 8 : 1; k > 0; k--) holdOrder(b);
+}
+
+// The points stay in order round the hub, or a squeezed skin could fold over itself.
+function holdOrder(b) {
+  const {p, n, order} = b, x = b.x + b.hubX, y = b.y + b.hubY;
+  for (let i = 0, h = 2 * n - 2; i < 2 * n; h = i, i += 2) {
+    const ax = p[h] - x, ay = p[h + 1] - y, bx = p[i] - x, by = p[i + 1] - y;
+    const size = Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by)) || 1, turn = (ax * by - ay * bx) / size;
+    if (turn >= order) continue;
+    const k = (order - turn) / 2;
+    p[h] += k * ay; p[h + 1] -= k * ax;
+    p[i] -= k * by; p[i + 1] += k * bx;
+  }
+}
+
+// Keeps a slime from rising too fast: what pushed it stays a little inside it and lifts it over the next steps.
+function holdLift(b) {
+  findCentre(b);
+  const back = b.fromY - LIFT * STEP - b.y;
+  if (back > 0) shift(b, 0, back);
+}
+
+function shift(b, x, y) {
+  const {p, n} = b;
+  for (let i = 0; i < 2 * n; i += 2) { p[i] += x; p[i + 1] += y; }
+  b.x += x; b.y += y;
+}
+
+// Contact between slimes. A grid of all points finds, once per step, the points near each other slime.
+const cells = new Int32Array(COLS * ROWS);
+let next = new Int32Array(1024), owner = new Int32Array(1024), place = new Int32Array(1024);  // per point
+let near = new Int32Array(4 * 2048), nears = 0;  // body, point, other body, edge of that body
+
+const grown = a => { const b = new Int32Array(2 * a.length); b.set(a); return b; };
+const col = x => Math.min(Math.max(Math.floor(x / CELL), 0), COLS - 1);
+const row = y => Math.min(Math.max(Math.floor((y + HEAD) / CELL), 0), ROWS - 1);
+
+function findBox(b, margin) {
+  const {p, n} = b;
+  let l = Infinity, t = Infinity, rt = -Infinity, bt = -Infinity;
+  for (let i = 0; i < 2 * n; i += 2) {
+    const x = p[i], y = p[i + 1];
+    if (x < l) l = x;
+    if (x > rt) rt = x;
+    if (y < t) t = y;
+    if (y > bt) bt = y;
+  }
+  b.l = l - margin; b.t = t - margin; b.rt = rt + margin; b.bt = bt + margin;
+}
+
+function findNear(bodies) {
+  cells.fill(-1);
+  let count = 0;
+  for (let a = 0; a < bodies.length; a++) {
+    const {p, n} = bodies[a];
+    findBox(bodies[a], REACH);
+    for (let i = 0; i < 2 * n; i += 2) {
+      if (count === next.length) { next = grown(next); owner = grown(owner); place = grown(place); }
+      const c = row(p[i + 1]) * COLS + col(p[i]);
+      owner[count] = a; place[count] = i; next[count] = cells[c]; cells[c] = count++;
+    }
+  }
+  nears = 0;
+  for (let k = 0; k < bodies.length; k++) {
+    const b = bodies[k], right = col(b.rt), low = row(b.bt);
+    let edge = 0;
+    for (let y = row(b.t); y <= low; y++) for (let x = col(b.l); x <= right; x++) {
+      for (let q = cells[y * COLS + x]; q >= 0; q = next[q]) {
+        const a = owner[q], {p} = bodies[a], i = place[q];
+        if (a === k || p[i] < b.l || p[i] > b.rt || p[i + 1] < b.t || p[i + 1] > b.bt) continue;
+        if (!b.merge) {
+          edge = findEdge(b, p[i], p[i + 1], edge);
+          if (within < -REACH) continue;
+        }
+        if (nears + 4 > near.length) near = grown(near);
+        near[nears++] = a; near[nears++] = i; near[nears++] = k; near[nears++] = edge;
+      }
+    }
+  }
+}
+
+// Whether x, y is inside b, for any shape. findEdge is much faster but needs the skin to be in order.
+function inside(b, x, y) {
+  const {p, n} = b;
+  let odd = false, ax = p[2 * n - 2], ay = p[2 * n - 1];
+  for (let i = 0; i < 2 * n; i += 2) {
+    const bx = p[i], by = p[i + 1];
+    if (ay > y !== by > y && x < ax + (y - ay) / (by - ay) * (bx - ax)) odd = !odd;
+    ax = bx; ay = by;
+  }
+  return odd;
+}
+
+// The skin runs round the hub in order (see ORDER), so the edge in the direction of x, y is found by walking there
+// from edge h. An edge is named by its first point. `within` is how far x, y is behind it, negative outside.
+export let within = 0;
+export function findEdge(b, x, y, h) {
+  const {p, n} = b, m = 2 * n, cx = b.x + b.hubX, cy = b.y + b.hubY, dx = x - cx, dy = y - cy;
+  let i = h, back = false;
+  for (let k = 0; k < n; k++) {
+    i = h + 2 < m ? h + 2 : 0;
+    if ((p[h] - cx) * dy - (p[h + 1] - cy) * dx < 0) { h = h ? h - 2 : m - 2; back = true; }
+    else if (!back && (p[i] - cx) * dy - (p[i + 1] - cy) * dx >= 0) h = i;
+    else break;
+  }
+  i = h + 2 < m ? h + 2 : 0;
+  const ex = p[i] - p[h], ey = p[i + 1] - p[h + 1];
+  within = (ex * (y - p[h + 1]) - ey * (x - p[h])) / (Math.sqrt(ex * ex + ey * ey) || 1);
+  return h;
+}
+
+// The place on the skin of b nearest to x, y, among the edges up to `around` away from h: footX, footY, at the share
+// `along` of the edge from point fromI to toI. Returns the distance. Only edges facing the direction dx, dy count, all
+// if it is 0.
+let fromI = 0, toI = 0, along = 0;
+export let footX = 0, footY = 0;
+export function findFoot(b, h, x, y, dx = 0, dy = 0, around = AROUND) {
+  const {p, n} = b, m = 2 * n;
+  let best = Infinity;
+  h = (h + m - 2 * around) % m;
+  for (let k = -around; k <= around; k++) {
+    const i = h + 2 < m ? h + 2 : 0, ax = p[h], ay = p[h + 1], ex = p[i] - ax, ey = p[i + 1] - ay;
+    if (ey * dx - ex * dy >= 0) {
+      let t = ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1);
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const fx = ax + t * ex, fy = ay + t * ey, d = (fx - x) * (fx - x) + (fy - y) * (fy - y);
+      if (d < best) { best = d; fromI = h; toI = i; along = t; footX = fx; footY = fy; }
+    }
+    h = i;
+  }
+  return Math.sqrt(best);
+}
+
+// Pushes every point that is inside another slime and the edge it went through apart, with a little friction.
+function holdSkins(bodies, events) {
+  for (let k = 0; k < nears; k += 4) {
+    const a = bodies[near[k]], i = near[k + 1], b = bodies[near[k + 2]], {p, prev} = a, q = b.p, from = b.prev;
+    let depth;
+    if (b.merge) {
+      if (!inside(b, p[i], p[i + 1])) continue;
+      depth = findFoot(b, 0, p[i], p[i + 1], 0, 0, b.n >> 1);
+    } else {
+      const edge = near[k + 3] = findEdge(b, p[i], p[i + 1], near[k + 3]);
+      if (within <= 0) continue;
+      // A point this deep may be nearer to the far side: push it out towards its own slime.
+      const deep = within > REACH ? 1 : 0;
+      depth = findFoot(b, edge, p[i], p[i + 1], deep * (a.x - b.x), deep * (a.y - b.y),
+        within < 1 ? 1 : AROUND);
+    }
+    if (a.landed || b.landed) {
+      a.grounded = b.grounded = true;
+      land(a, events); land(b, events);
+    }
+    const g = fromI, h = toI, t = along, s = 1 - t;
+    if (!(depth > 0 && depth < Infinity)) continue;
+    const nx = (footX - p[i]) / depth, ny = (footY - p[i + 1]) / depth;
+    // How far the two slid along each other in this step.
+    const mx = p[i] - prev[i] - s * (q[g] - from[g]) - t * (q[h] - from[h]);
+    const my = p[i + 1] - prev[i + 1] - s * (q[g + 1] - from[g + 1]) - t * (q[h + 1] - from[h + 1]);
+    const slide = Math.min(Math.max(mx * ny - my * nx, -SLIDE * depth), SLIDE * depth);
+    const share = 1 / (1 + s * s + t * t), x = (nx * depth - ny * slide) * share, y = (ny * depth + nx * slide) * share;
+    p[i] += x; p[i + 1] += y;
+    q[g] -= s * x; q[g + 1] -= s * y;
+    q[h] -= t * x; q[h + 1] -= t * y;
+    a.pressed[i >> 1] = b.pressed[g >> 1] = b.pressed[h >> 1] = 1;
+  }
+}
+
+// Cores never overlap: moves both slimes as a whole, the lighter one more.
+function holdCores(bodies) {
+  for (const b of bodies) findCentre(b);
+  for (let i = 1; i < bodies.length; i++) for (let j = 0; j < i; j++) {
+    const a = bodies[i], b = bodies[j], r = a.core + b.core, dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
+    if (d >= r * r || d === 0) continue;
+    const k = (r / Math.sqrt(d) - 1) / (a.n + b.n);
+    shift(a, dx * k * b.n, dy * k * b.n);
+    shift(b, -dx * k * a.n, -dy * k * a.n);
+  }
+}
+
+// Pairs of ids of touching slimes of any level, the closest pair (for its size) first. Merging ones are left out.
+export function contacts(world) {
+  const free = world.bodies.filter(b => !b.merge), pairs = [];
+  for (const b of free) findBox(b, TOUCH);
+  for (let j = 1; j < free.length; j++) for (let i = 0; i < j; i++) {
+    const a = free[i], b = free[j];
+    if (a.l > b.rt || b.l > a.rt || a.t > b.bt || b.t > a.bt || !(touches(a, b) || touches(b, a))) continue;
+    pairs.push({ids: [a.id, b.id], far: Math.hypot(a.x - b.x, a.y - b.y) / (a.r + b.r)});
+  }
+  return pairs.sort((a, b) => a.far - b.far).map(pair => pair.ids);
+}
+
+function touches(a, b) {
+  const {p, n} = a;
+  let edge = 0;
+  for (let i = 0; i < 2 * n; i += 2) {
+    const x = p[i], y = p[i + 1];
+    if (x < b.l || x > b.rt || y < b.t || y > b.bt) continue;
+    edge = findEdge(b, x, y, edge);
+    if (within >= 0 || within > -TOUCH && findFoot(b, edge, x, y) <= TOUCH) return true;
+  }
+  return false;
+}
+
+// Height of the centre for a new slime at x: just above the rim, or just above the highest slime in the way.
+export function spawnY(world, level, x) {
+  const n = 12 + 2 * level, r = ringRadius(RADII[level], n) + GAP;
+  let y = -r;
+  x = startX(level, x);
+  for (const {p, n} of world.bodies) for (let i = 0, h = 2 * n - 2; i < 2 * n; h = i, i += 2) {
+    const ax = p[h], ay = p[h + 1], ex = p[i] - ax, ey = p[i + 1] - ay, dx = x - ax;
+    // Resting on the corner of the skin.
+    if (Math.abs(dx) < r) y = Math.min(y, ay - Math.sqrt(r * r - dx * dx));
+    // Resting on the edge.
+    if (ex === 0) continue;
+    const high = ay + dx * ey / ex - r * Math.hypot(ex, ey) / Math.abs(ex), t = dx * ex + (high - ay) * ey;
+    if (t > 0 && t < ex * ex + ey * ey) y = Math.min(y, high);
+  }
+  return y;
 }
 
 // Puts every point that left the jar back on its nearest wall, corner or floor.
@@ -179,12 +461,9 @@ function holdInJar(b, events) {
     const cx = Math.min(Math.max(p[i], c), JAR.w - c);
     let dx = p[i] - cx, dy = p[i + 1] - floor, l = Math.sqrt(dx * dx + dy * dy);
     if (dy <= 0 || l <= c) continue;
-    b.grounded = true;
+    b.grounded = b.floored = true;
     // The lower half of a rounded corner counts as floor, the upper half as wall.
-    if (!b.landed && dy >= Math.abs(dx)) {
-      b.landed = true;
-      events.push({type: 'land', id: b.id, level: b.level, x: b.x, y: b.y, speed: Math.max(0, b.vy)});
-    }
+    if (dy >= Math.abs(dx)) land(b, events);
     rub(b, i, dx / l, dy / l, l - c);
     dx = p[i] - cx; dy = p[i + 1] - floor; l = Math.sqrt(dx * dx + dy * dy);
     p[i] = cx + dx / l * c; p[i + 1] = floor + dy / l * c;
@@ -199,9 +478,17 @@ function rub(b, i, nx, ny, depth) {
   p[i + 1] -= nx * back;
 }
 
-// New speeds from the movement. The wobble is always damped, moving and turning as a whole only on the floor.
+// New speeds from the movement. The wobble is always damped, moving and turning as a whole only on
+// the floor or on other slimes.
 function finish(b) {
-  const {p, prev, v, n} = b;
+  const {p, prev, v, n, pressed} = b;
+  // No jumps: the way back towards prev stays inside the jar.
+  for (let i = 0; i < 2 * n; i += 2) {
+    const dx = p[i] - prev[i], dy = p[i + 1] - prev[i + 1], d = dx * dx + dy * dy;
+    if (d <= JUMP * JUMP) continue;
+    const k = JUMP / Math.sqrt(d);
+    p[i] = prev[i] + k * dx; p[i + 1] = prev[i + 1] + k * dy;
+  }
   findCentre(b);
   let vx = 0, vy = 0, spin = 0, size = 0, fastest = 0;
   for (let i = 0; i < 2 * n; i += 2) {
@@ -209,13 +496,19 @@ function finish(b) {
     vx += v[i]; vy += v[i + 1];
     fastest = Math.max(fastest, v[i] * v[i] + v[i + 1] * v[i + 1]);
   }
-  if (b.grounded && fastest < STILL * STILL) {
+  // Asleep: once it has hardly moved for a while, only a real push wakes it, not the trembling of a single point.
+  let calm = b.calm >= CALM && fastest < JOLT * JOLT && vx * vx + vy * vy < STILL * STILL * n * n;
+  if (b.grounded && !b.merge && (calm || fastest < STILL * STILL)) {
     p.set(prev);
     v.fill(0);
     findCentre(b);
     b.vx = b.vy = 0;
     return;
   }
+  calm = b.grounded;
+  for (let i = 0; calm && i < 2 * n; i++) calm = Math.abs(p[i] - b.spot[i]) < DRIFT;
+  if (calm) b.calm++;
+  else { b.calm = 0; b.spot.set(p); }
   vx /= n; vy /= n;
   for (let i = 0; i < 2 * n; i += 2) {
     const x = p[i] - b.x, y = p[i + 1] - b.y;
@@ -223,12 +516,14 @@ function finish(b) {
     size += x * x + y * y;
   }
   spin /= size;
-  const roll = b.grounded ? Math.exp(-DRAG * STEP) : 1, bounce = b.grounded ? Math.exp(-BOUNCE * STEP) : 1;
+  const roll = b.grounded ? Math.exp(-(b.floored ? DRAG : ROLL) * STEP) : 1;
+  const bounce = b.grounded ? Math.exp(-BOUNCE * STEP) : 1;
   const keep = Math.exp(-2 * WOBBLE * Math.sqrt(SHAPE * GRAVITY / b.r) * STEP);
   for (let i = 0; i < 2 * n; i += 2) {
     const tx = -spin * (p[i + 1] - b.y), ty = spin * (p[i] - b.x);
-    v[i] = (vx + tx) * roll + (v[i] - vx - tx) * keep;
-    v[i + 1] = vy * bounce + ty * roll + (v[i + 1] - vy - ty) * keep;
+    const k = pressed[i >> 1] ? keep * SOFT : keep;
+    v[i] = (vx + tx) * roll + (v[i] - vx - tx) * k;
+    v[i + 1] = vy * bounce + ty * roll + (v[i + 1] - vy - ty) * k;
   }
   b.vx = vx * roll; b.vy = vy * bounce;
 }

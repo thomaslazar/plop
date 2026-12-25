@@ -250,7 +250,7 @@ The German text must read as if the game had been written in German. Wooden, lit
 
 ## Files
 
-- `src/body.js`: soft bodies, contacts, merging. Pure.
+- `src/body.js`: soft bodies, contacts. Pure. `src/merge.js`: merging, used through `body.js`.
 - `src/core.js`: rules: drops, merges, score, line, saves. Pure, uses `body.js`.
 - `src/themes.js`: the four themes: colours and drawing of slimes and jar.
 - `src/audio.js`: sounds.
