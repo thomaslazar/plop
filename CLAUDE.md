@@ -16,9 +16,11 @@ Read before changing behaviour:
 
 ## Commands
 
-- Run: `python3 tools/serve.py [port]` from the repository root (port 8082, listens on the home network, sends
-  `Cache-Control: no-store` so phones, Safari included, always load fresh files). There is no page to open yet. Avoid
-  ports 8000, 8080 and 8081, which the siblings use.
+- Run: `python3 tools/serve.py [port]` (port 8082, listens on the home network, sends `Cache-Control: no-store` so
+  phones, Safari included, always load fresh files). It serves only an allow-list: `index.html`, `style.css`,
+  `manifest.webmanifest`, `sw.js`, `src/`, `lang/`, `icons/`, `fonts/`, `art/` and `tools/*.html`; dot paths, Markdown
+  and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. There is no page to open
+  yet. Avoid ports 8000, 8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`). There are no tests yet.
 
 ## Files
