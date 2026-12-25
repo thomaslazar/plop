@@ -49,6 +49,7 @@ export function startMerge(world, idA, idB, level) {
     fromAX: a.x - joined.x, fromAY: a.y - joined.y, fromBX: b.x - joined.x, fromBY: b.y - joined.y,
     ax: a.x, ay: a.y, bx: b.x, by: b.y};
   world.bodies = bodies.filter(o => o !== b).map(o => o === a ? joined : o);
+  world.quiet = 0;
   return true;
 }
 

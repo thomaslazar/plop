@@ -39,16 +39,17 @@ const REACH = 4;        // how far around a slime to look for points of others, 
 const CELL = 32, HEAD = 64, COLS = Math.ceil(JAR.w / CELL) + 1, ROWS = Math.ceil((JAR.h + HEAD) / CELL) + 1;
 
 export function createWorld() {
-  return {bodies: [], nextId: 1};
+  return {bodies: [], nextId: 1, quiet: 0};  // quiet: steps since the last slime fell asleep
 }
 
 export function addBody(world, level, x, y, vy) {
   const body = {id: world.nextId++, level, vx: 0, vy, landed: false, grounded: false, floored: false, merge: null,
-    turnX: 1, turnY: 0, fromX: x, fromY: y, nudged: false, l: 0, t: 0, rt: 0, bt: 0};
+    turnX: 1, turnY: 0, fromX: x, fromY: y, nudged: false, asleep: false, l: 0, t: 0, rt: 0, bt: 0};
   setSize(body, level);
   x = startX(level, x);
   setSkin(body, body.rest.map((v, i) => v + (i % 2 ? y : x)), body.rest.map((_, i) => i % 2 ? vy : 0));
   world.bodies.push(body);
+  world.quiet = 0;
   return body;
 }
 
@@ -89,6 +90,7 @@ export function setSkin(b, p, v) {
 
 export function removeBody(world, id) {
   world.bodies = world.bodies.filter(b => b.id !== id);
+  world.quiet = 0;
 }
 
 // The live points of the skin, flat x, y: read only, copy to keep.
@@ -106,6 +108,8 @@ export function top(body) {
 // {type: 'plop', ...}: a pair of the biggest has vanished; level is that of the pair.
 export function step(world) {
   const events = [], {bodies} = world;
+  // The second step in which all slimes slept started from rest and changed nothing, so neither would this one.
+  if (world.quiet > 1) return events;
   for (const b of bodies) {
     if (b.merge) morph(b);
     predict(b);
@@ -121,6 +125,7 @@ export function step(world) {
     finish(b);
     if (b.merge) moveCentres(b);
   }
+  world.quiet = bodies.every(b => b.asleep) ? world.quiet + 1 : 0;
   for (const b of bodies) if (b.merge && b.merge.step === b.merge.steps) endMerge(world, b, events);
   return events;
 }
@@ -233,10 +238,12 @@ function holdCore(b) {
 
 // The points stay in order round the hub, or a squeezed skin could fold over itself.
 function holdOrder(b) {
-  const {p, n, order} = b, x = b.x + b.hubX, y = b.y + b.hubY;
+  const {p, n, order} = b, x = b.x + b.hubX, y = b.y + b.hubY, enough = 1.0001 * order * order;
   for (let i = 0, h = 2 * n - 2; i < 2 * n; h = i, i += 2) {
     const ax = p[h] - x, ay = p[h + 1] - y, bx = p[i] - x, by = p[i + 1] - y;
-    const size = Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by)) || 1, turn = (ax * by - ay * bx) / size;
+    const cross = ax * by - ay * bx, square = (ax * ax + ay * ay) * (bx * bx + by * by);
+    if (cross > 0 && cross * cross >= enough * square) continue;  // saves the root
+    const size = Math.sqrt(square) || 1, turn = cross / size;
     if (turn >= order) continue;
     const k = (order - turn) / 2;
     p[h] += k * ay; p[h + 1] -= k * ax;
@@ -267,6 +274,7 @@ function shift(b, x, y) {
 const cells = new Int32Array(COLS * ROWS);
 let next = new Int32Array(1024), owner = new Int32Array(1024), place = new Int32Array(1024);  // per point
 let near = new Int32Array(4 * 2048), nears = 0;  // body, point, other body, edge of that body
+let close = new Int32Array(512), closes = 0;     // pairs of bodies whose cores may meet in this step
 
 const grown = a => { const b = new Int32Array(2 * a.length); b.set(a); return b; };
 const col = x => Math.min(Math.max(Math.floor(x / CELL), 0), COLS - 1);
@@ -285,6 +293,8 @@ function findBox(b, margin) {
   b.l = l - margin; b.t = t - margin; b.rt = rt + margin; b.bt = bt + margin;
 }
 
+const meet = (a, b) => a.l <= b.rt && b.l <= a.rt && a.t <= b.bt && b.t <= a.bt;
+
 function findNear(bodies) {
   cells.fill(-1);
   let count = 0;
@@ -297,9 +307,16 @@ function findNear(bodies) {
       owner[count] = a; place[count] = i; next[count] = cells[c]; cells[c] = count++;
     }
   }
-  nears = 0;
+  nears = closes = 0;
   for (let k = 0; k < bodies.length; k++) {
-    const b = bodies[k], right = col(b.rt), low = row(b.bt);
+    const b = bodies[k];
+    for (let j = 0; j < k; j++) {
+      const a = bodies[j];
+      if (!meet(a, b)) continue;
+      if (closes + 2 > close.length) close = grown(close);
+      close[closes++] = k; close[closes++] = j;
+    }
+    const right = col(b.rt), low = row(b.bt);
     let edge = 0;
     for (let y = row(b.t); y <= low; y++) for (let x = col(b.l); x <= right; x++) {
       for (let q = cells[y * COLS + x]; q >= 0; q = next[q]) {
@@ -369,38 +386,56 @@ export function findFoot(b, h, x, y, dx = 0, dy = 0, around = AROUND) {
 }
 
 // Pushes every point that is inside another slime and the edge it went through apart, with a little friction.
+// This is where most of the time goes, so the common case, an ordinary slime and the same edge as before, is written
+// out here instead of calling findEdge and findFoot.
 function holdSkins(bodies, events) {
   for (let k = 0; k < nears; k += 4) {
-    const a = bodies[near[k]], i = near[k + 1], b = bodies[near[k + 2]], {p, prev} = a, q = b.p, from = b.prev;
-    let depth;
+    const i = near[k + 1], b = bodies[near[k + 2]], q = b.p, m = 2 * b.n;
+    const a = bodies[near[k]], p = a.p, x = p[i], y = p[i + 1];
+    let g, h, t, fx, fy, depth = -1;
     if (b.merge) {
-      if (!inside(b, p[i], p[i + 1])) continue;
-      depth = findFoot(b, 0, p[i], p[i + 1], 0, 0, b.n >> 1);
+      if (!inside(b, x, y)) continue;
+      depth = findFoot(b, 0, x, y, 0, 0, b.n >> 1);
+      g = fromI; h = toI; t = along; fx = footX; fy = footY;
     } else {
-      const edge = near[k + 3] = findEdge(b, p[i], p[i + 1], near[k + 3]);
-      if (within <= 0) continue;
-      // A point this deep may be nearer to the far side: push it out towards its own slime.
-      const deep = within > REACH ? 1 : 0;
-      depth = findFoot(b, edge, p[i], p[i + 1], deep * (a.x - b.x), deep * (a.y - b.y),
-        within < 1 ? 1 : AROUND);
+      g = near[k + 3]; h = g + 2 < m ? g + 2 : 0;
+      const cx = b.x + b.hubX, cy = b.y + b.hubY, dx = x - cx, dy = y - cy;
+      if ((q[g] - cx) * dy - (q[g + 1] - cy) * dx < 0 || (q[h] - cx) * dy - (q[h + 1] - cy) * dx >= 0) {
+        g = near[k + 3] = findEdge(b, x, y, g); h = g + 2 < m ? g + 2 : 0;
+      }
+      const ax = q[g], ay = q[g + 1], ex = q[h] - ax, ey = q[h + 1] - ay, cross = ex * (y - ay) - ey * (x - ax);
+      if (cross <= 0) continue;
+      const long = ex * ex + ey * ey || 1, deep = cross / Math.sqrt(long);
+      t = ((x - ax) * ex + (y - ay) * ey) / long;
+      const end = t < 0.5 ? t : 1 - t;
+      if (deep < REACH && end > 0 && end * end * long > 4 * deep * deep) {
+        // Behind the middle of the edge no other one can be nearer.
+        fx = ax + t * ex; fy = ay + t * ey;
+        depth = Math.sqrt((fx - x) * (fx - x) + (fy - y) * (fy - y));
+      } else {
+        // A point this deep may be nearer to the far side: push it out towards its own slime.
+        const far = deep > REACH ? 1 : 0;
+        depth = findFoot(b, g, x, y, far * (a.x - b.x), far * (a.y - b.y), deep < 1 ? 1 : AROUND);
+        g = fromI; h = toI; t = along; fx = footX; fy = footY;
+      }
     }
     if (a.landed || b.landed) {
       a.grounded = b.grounded = true;
-      land(a, events); land(b, events);
+      if (!a.landed) land(a, events);
+      if (!b.landed) land(b, events);
     }
     if (a.merge) b.nudged = true;
     if (b.merge) a.nudged = true;
-    const g = fromI, h = toI, t = along, s = 1 - t;
     if (!(depth > 0 && depth < Infinity)) continue;
-    const nx = (footX - p[i]) / depth, ny = (footY - p[i + 1]) / depth;
+    const {prev} = a, from = b.prev, s = 1 - t, nx = (fx - x) / depth, ny = (fy - y) / depth;
     // How far the two slid along each other in this step.
-    const mx = p[i] - prev[i] - s * (q[g] - from[g]) - t * (q[h] - from[h]);
-    const my = p[i + 1] - prev[i + 1] - s * (q[g + 1] - from[g + 1]) - t * (q[h + 1] - from[h + 1]);
-    const slide = Math.min(Math.max(mx * ny - my * nx, -SLIDE * depth), SLIDE * depth);
-    const share = 1 / (1 + s * s + t * t), x = (nx * depth - ny * slide) * share, y = (ny * depth + nx * slide) * share;
-    p[i] += x; p[i + 1] += y;
-    q[g] -= s * x; q[g + 1] -= s * y;
-    q[h] -= t * x; q[h + 1] -= t * y;
+    const mx = x - prev[i] - s * (q[g] - from[g]) - t * (q[h] - from[h]);
+    const my = y - prev[i + 1] - s * (q[g + 1] - from[g + 1]) - t * (q[h + 1] - from[h + 1]);
+    const most = SLIDE * depth, way = mx * ny - my * nx, slide = way > most ? most : way < -most ? -most : way;
+    const share = 1 / (1 + s * s + t * t), px = (nx * depth - ny * slide) * share, py = (ny * depth + nx * slide) * share;
+    p[i] = x + px; p[i + 1] = y + py;
+    q[g] -= s * px; q[g + 1] -= s * py;
+    q[h] -= t * px; q[h + 1] -= t * py;
     a.pressed[i >> 1] = b.pressed[g >> 1] = b.pressed[h >> 1] = 1;
   }
 }
@@ -408,14 +443,15 @@ function holdSkins(bodies, events) {
 // Cores never overlap: moves both slimes as a whole, the lighter one more.
 function holdCores(bodies) {
   for (const b of bodies) findCentre(b);
-  for (let i = 1; i < bodies.length; i++) for (let j = 0; j < i; j++) {
-    const a = bodies[i], b = bodies[j], r = a.core + b.core, dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
+  for (let k = 0; k < closes; k += 2) {
+    const a = bodies[close[k]], b = bodies[close[k + 1]];
+    const r = a.core + b.core, dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
     if (d >= r * r || d === 0) continue;
     if (a.merge) b.nudged = true;
     if (b.merge) a.nudged = true;
-    const k = (r / Math.sqrt(d) - 1) / (a.n + b.n);
-    shift(a, dx * k * b.n, dy * k * b.n);
-    shift(b, -dx * k * a.n, -dy * k * a.n);
+    const push = (r / Math.sqrt(d) - 1) / (a.n + b.n);
+    shift(a, dx * push * b.n, dy * push * b.n);
+    shift(b, -dx * push * a.n, -dy * push * a.n);
   }
 }
 
@@ -425,7 +461,7 @@ export function contacts(world) {
   for (const b of free) findBox(b, TOUCH);
   for (let j = 1; j < free.length; j++) for (let i = 0; i < j; i++) {
     const a = free[i], b = free[j];
-    if (a.l > b.rt || b.l > a.rt || a.t > b.bt || b.t > a.bt || !(touches(a, b) || touches(b, a))) continue;
+    if (!meet(a, b) || !(touches(a, b) || touches(b, a))) continue;
     pairs.push({ids: [a.id, b.id], far: Math.hypot(a.x - b.x, a.y - b.y) / (a.r + b.r)});
   }
   return pairs.sort((a, b) => a.far - b.far).map(pair => pair.ids);
@@ -475,6 +511,7 @@ function restY(world, x, r, y) {
 function holdInJar(b, events) {
   const {p, n} = b, c = JAR.corner, floor = JAR.h - c;
   for (let i = 0; i < 2 * n; i += 2) {
+    if (p[i + 1] <= floor && p[i] >= 0 && p[i] <= JAR.w) continue;
     const wall = Math.min(Math.max(p[i], 0), JAR.w);
     if (p[i + 1] <= floor && p[i] !== wall) {
       rub(b, i, 1, 0, Math.abs(p[i] - wall));
@@ -482,8 +519,9 @@ function holdInJar(b, events) {
     }
     // Friction may just have moved the point down into the corner, so this check always runs.
     const cx = Math.min(Math.max(p[i], c), JAR.w - c);
-    let dx = p[i] - cx, dy = p[i + 1] - floor, l = Math.sqrt(dx * dx + dy * dy);
-    if (dy <= 0 || l <= c) continue;
+    let dx = p[i] - cx, dy = p[i + 1] - floor, l = dx * dx + dy * dy;
+    if (dy <= 0 || l <= c * c) continue;
+    l = Math.sqrt(l);
     b.grounded = b.floored = true;
     // The lower half of a rounded corner counts as floor, the upper half as wall.
     if (dy >= Math.abs(dx)) land(b, events);
@@ -526,8 +564,10 @@ function finish(b) {
     v.fill(0);
     findCentre(b);
     b.vx = b.vy = 0;
+    b.asleep = true;
     return;
   }
+  b.asleep = false;
   calm = b.grounded;
   for (let i = 0; calm && i < 2 * n; i++) calm = Math.abs(p[i] - b.spot[i]) < DRIFT;
   if (calm) b.calm++;
