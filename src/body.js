@@ -11,8 +11,9 @@ export const STEP = 1 / 120;
 
 const GRAVITY = 2900;   // units/s², a fall from the rim to the floor takes half a second
 const ITERATIONS = 4;
-const SHAPE = 17;       // pull to the rest shape, in multiples of GRAVITY / radius, so all sizes sag alike
-const GRIP = 2;         // times firmer while merging, so that neighbours cannot squeeze one half flat
+const SHAPE = 19;       // pull to the rest shape, in multiples of GRAVITY / (radius + SMALL): lower is softer
+const SMALL = 8;        // makes the small sizes softer, or they would only buzz; 0 lets all sizes sag alike
+const GRIP = 34;        // the pull while merging, in multiples of GRAVITY / radius: firm, or neighbours flatten a half
 const WOBBLE = 0.1;     // damping ratio of the wobble: lower jiggles longer
 const EDGE = 0.1;       // how firmly an edge returns to its length, per iteration
 export const CORE = 0.6;       // firm core, share of the radius
@@ -21,7 +22,7 @@ const SMOOTH = 0.5;     // evens out dents between neighbouring points
 const FRICTION = 0.4;
 const DRAG = 25;        // slows sliding and rolling on the floor, per second
 const ROLL = 10;        // the same on other slimes
-const BOUNCE = 4;       // slows bouncing on the floor, per second
+const BOUNCE = 2.5;     // slows bouncing on the floor and with it the jiggle after landing, per second
 const STILL = 5;        // a slime with no point faster than this stays put, units/s
 const DRIFT = 0.8;      // a slime that stays within this distance for CALM steps falls asleep
 const CALM = 30;
@@ -158,7 +159,7 @@ function predict(b) {
     s += rest[i] * y - rest[i + 1] * x;
   }
   const l = Math.sqrt(c * c + s * s) || 1, even = SMOOTH / STEP;
-  const pull = (b.merge ? GRIP : 1) * SHAPE * GRAVITY / b.r * STEP;
+  const pull = (b.merge ? GRIP / b.r : SHAPE / (b.r + SMALL)) * GRAVITY * STEP;
   c /= l; s /= l;
   b.turnX = c; b.turnY = s;
   b.fromX = b.x; b.fromY = b.y;
@@ -232,13 +233,15 @@ function holdCore(b) {
       p[i] = x + ex * k; p[i + 1] = y + ey * k;
     }
   }
-  // A merging slime needs more care: the two sides of its notch lie close together.
-  for (let k = b.merge ? 8 : 1; k > 0; k--) holdOrder(b);
+  b.x = x; b.y = y;
+  // Hardly ever needs more than one round, but a hard hit or the notch of a merge does.
+  for (let k = 0; k < 8 && holdOrder(b); k++);
 }
 
-// The points stay in order round the hub, or a squeezed skin could fold over itself.
+// The points stay in order round the hub, or a squeezed skin could fold over itself. Returns whether any had to move.
 function holdOrder(b) {
   const {p, n, order} = b, x = b.x + b.hubX, y = b.y + b.hubY, enough = 1.0001 * order * order;
+  let moved = false;
   for (let i = 0, h = 2 * n - 2; i < 2 * n; h = i, i += 2) {
     const ax = p[h] - x, ay = p[h + 1] - y, bx = p[i] - x, by = p[i + 1] - y;
     const cross = ax * by - ay * bx, square = (ax * ax + ay * ay) * (bx * bx + by * by);
@@ -248,7 +251,9 @@ function holdOrder(b) {
     const k = (order - turn) / 2;
     p[h] += k * ay; p[h + 1] -= k * ax;
     p[i] -= k * by; p[i + 1] += k * bx;
+    moved = true;
   }
+  return moved;
 }
 
 // Keeps a slime from rising too fast, and one next to a merge from being pushed too fast in any direction: what pushed
@@ -432,7 +437,8 @@ function holdSkins(bodies, events) {
     const mx = x - prev[i] - s * (q[g] - from[g]) - t * (q[h] - from[h]);
     const my = y - prev[i + 1] - s * (q[g + 1] - from[g + 1]) - t * (q[h + 1] - from[h + 1]);
     const most = SLIDE * depth, way = mx * ny - my * nx, slide = way > most ? most : way < -most ? -most : way;
-    const share = 1 / (1 + s * s + t * t), px = (nx * depth - ny * slide) * share, py = (ny * depth + nx * slide) * share;
+    const share = 1 / (1 + s * s + t * t);
+    const px = (nx * depth - ny * slide) * share, py = (ny * depth + nx * slide) * share;
     p[i] = x + px; p[i + 1] = y + py;
     q[g] -= s * px; q[g + 1] -= s * py;
     q[h] -= t * px; q[h + 1] -= t * py;
@@ -581,7 +587,7 @@ function finish(b) {
   spin /= size;
   const roll = b.grounded ? Math.exp(-(b.floored ? DRAG : ROLL) * STEP) : 1;
   const bounce = b.grounded ? Math.exp(-BOUNCE * STEP) : 1;
-  const keep = Math.exp(-2 * WOBBLE * Math.sqrt(SHAPE * GRAVITY / b.r) * STEP);
+  const keep = Math.exp(-2 * WOBBLE * Math.sqrt(SHAPE * GRAVITY / (b.r + SMALL)) * STEP);
   for (let i = 0; i < 2 * n; i += 2) {
     const tx = -spin * (p[i + 1] - b.y), ty = spin * (p[i] - b.x);
     const k = pressed[i >> 1] ? keep * SOFT : keep;
