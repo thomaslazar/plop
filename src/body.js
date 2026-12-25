@@ -40,7 +40,7 @@ const REACH = 4;        // how far around a slime to look for points of others, 
 const CELL = 32, HEAD = 64, COLS = Math.ceil(JAR.w / CELL) + 1, ROWS = Math.ceil((JAR.h + HEAD) / CELL) + 1;
 
 export function createWorld() {
-  return {bodies: [], nextId: 1, quiet: 0};  // quiet: steps since the last slime fell asleep
+  return {bodies: [], nextId: 1, quiet: 0};  // quiet: steps in a row in which all slimes slept
 }
 
 export function addBody(world, level, x, y, vy) {
@@ -414,7 +414,8 @@ function holdSkins(bodies, events) {
       t = ((x - ax) * ex + (y - ay) * ey) / long;
       const end = t < 0.5 ? t : 1 - t;
       if (deep < REACH && end > 0 && end * end * long > 4 * deep * deep) {
-        // Behind the middle of the edge no other one can be nearer.
+        // Well behind the middle of an edge that edge is taken as the nearest. At a convex bend a neighbouring one can
+        // very rarely be slightly nearer.
         fx = ax + t * ex; fy = ay + t * ey;
         depth = Math.sqrt((fx - x) * (fx - x) + (fy - y) * (fy - y));
       } else {

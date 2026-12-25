@@ -22,8 +22,8 @@ Read before changing behaviour:
   and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
   8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`).
-- Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Target: under
-  0.7 while busy. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
+- Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Goal: 0.5
+  while busy, currently about 0.6. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
 - Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
   running; prints console errors. `--eval JS` and `--run file.mjs` (touches, several pictures) are described at the top
   of the file. In the page, `import('/src/ui.js')` gives the live `world`. Headless Chromium draws without a graphics
@@ -40,11 +40,12 @@ Read before changing behaviour:
   - The joined slime keeps the first id and replaces both at once. While `body.merge` is set, its outline has more points
     than usual and `body.merge` has the two old centres for the faces.
 - `src/loop.js`: how many physics steps a frame runs (`stepsDue`). `src/aim.js`: touches to aiming and drops (`aim`).
-  Both pure.
+  `src/speed.js`: what the speed readout counts. All pure.
 - `index.html`, `style.css`, `src/ui.js`: the feel test, one plain jar with a speed readout. Its English developer texts
   are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. “Sharp”
-  switches between the full pixel ratio and at most 2. “physics max” is the busiest half second since the last button.
-- `tests/`: `loop`, `aim`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar);
+  switches between the full pixel ratio and at most 2. The readout counts from the last button
+  on and only while slimes move; “physics max” is the busiest half second.
+- `tests/`: `loop`, `aim`, `speed`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar);
   `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
