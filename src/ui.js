@@ -74,9 +74,12 @@ const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + t * (b[i] - v)))}
 const DARK = COLOURS.map(c => c.map((v, i) => v + 0.45 * ([40, 20, 60][i] - v)));  // the outlines
 const FILL = COLOURS.map(c => mix(c, c, 0)), EDGE = DARK.map(c => mix(c, c, 0));
 const view = {scale: 1, x: 0, y: 0, ratio: 1};  // CSS pixels per jar unit, and where the rim starts
+let most = Infinity, wide = 0;  // highest pixel ratio, and the last width of the canvas
 
 function fit() {
-  const {width: w, height: h} = canvas.getBoundingClientRect(), ratio = devicePixelRatio;
+  const {width: w, height: h} = canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio, most);
+  if (w !== wide) letGo();  // the finger is over another place now
+  wide = w;
   canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
   const scale = Math.min(w / (JAR.w + 2 * AROUND), h / (ABOVE + JAR.h + AROUND));
   Object.assign(view, {scale, ratio, x: (w - scale * JAR.w) / 2, y: h - scale * (JAR.h + AROUND)});
@@ -184,8 +187,8 @@ function hanging() {
 
 /* ---------- readout ---------- */
 // Averages since the last reset or fill, because Safari's clock is too coarse for single frames. Only the frame rate
-// is that of the last half second.
-let from, frames, slow, physics, drawing, last = NaN, shown = 0, shownAt = 0;
+// is that of the last half second, and physics that of the busiest one, as a jar at rest costs nothing.
+let from, frames, slow, physics, drawing, stepped = 0, last = NaN, shown = 0, shownAt = 0;
 function restart() {
   from = performance.now() + SETTLE;
   frames = slow = physics = drawing = 0;
@@ -194,27 +197,32 @@ function restart() {
 function count(now, stepping, painting) {
   const gap = now - last;
   last = now;
-  shown++;
+  shown++; stepped += stepping;
   if (now > from && gap > 0) {
     frames++;
     if (gap > SLOW) slow++;
-    physics += stepping; drawing += painting;
+    drawing += painting;
   }
   if (now - shownAt < 500) return;
-  const each = (sum, unit, factor = 1) => (frames ? (factor * sum / frames).toFixed(2) : '–') + unit;
+  physics = Math.max(physics, stepped / shown);
+  const each = (sum, unit) => (frames ? (sum / frames).toFixed(2) : '–') + unit;
   $('readout').textContent = [
-    `${Math.round(1000 * shown / (now - shownAt))} fps, slow ${each(slow, '%', 100)}`,
-    `physics ${each(physics, '')}, draw ${each(drawing, ' ms')}`,
-    `slimes ${world.bodies.length}${merging ? '' : ', merging off'}`,
-    `${innerWidth} x ${innerHeight}, ratio ${+devicePixelRatio.toFixed(2)}`].join('\n');
-  shown = 0; shownAt = now;
+    `${Math.round(1000 * shown / (now - shownAt))} fps, slow ${each(100 * slow, '%')}`,
+    `physics max ${physics.toFixed(2)} ms, ratio ${+view.ratio.toFixed(2)}`,
+    `draw ${each(drawing, ' ms')}, ${innerWidth} x ${innerHeight}`,
+    `slimes ${world.bodies.length}${merging ? '' : ', merging off'}`].join('\n');
+  shown = stepped = 0; shownAt = now;
 }
 
 /* ---------- input ---------- */
 const TOUCHES = {pointerdown: 'down', pointermove: 'move', pointerup: 'up', pointercancel: 'cancel',
   lostpointercapture: 'cancel'};
 for (const [name, type] of Object.entries(TOUCHES)) canvas.addEventListener(name, e => {
-  if (type === 'down') canvas.setPointerCapture(e.pointerId);
+  if (type === 'down') {
+    if (e.button) return;  // only a finger or the main mouse button aims
+    if (e.isPrimary) letGo();  // no other finger is down, so one still held here is stale
+    canvas.setPointerCapture(e.pointerId);
+  }
   const box = canvas.getBoundingClientRect();
   const {x, drop} = aim(hand, {type, id: e.pointerId, x: (e.clientX - box.left - view.x) / view.scale,
     y: (e.clientY - box.top - view.y) / view.scale});
@@ -230,6 +238,7 @@ $('reset').addEventListener('click', () => {
   letGo(); restart();
 });
 $('fill').addEventListener('click', () => { merging = false; filling = true; wait = 0; restart(); });
+$('sharp').addEventListener('click', () => { most = most === 2 ? Infinity : 2; fit(); restart(); });
 
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());
@@ -238,7 +247,10 @@ canvas.addEventListener('touchstart', e => e.preventDefault(), {passive: false})
 
 /* ---------- loop ---------- */
 const clock = {};
-document.addEventListener('visibilitychange', () => { letGo(); last = NaN; shown = 0; shownAt = performance.now(); });
+document.addEventListener('visibilitychange', () => {
+  letGo();
+  last = NaN; shown = stepped = 0; shownAt = performance.now();
+});
 
 function frame(now) {
   requestAnimationFrame(frame);
