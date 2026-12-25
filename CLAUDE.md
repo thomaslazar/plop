@@ -1,0 +1,51 @@
+# Plop: agent notes
+
+Plop is an ad-free slime drop-and-merge game for phones: vanilla HTML, CSS and ES modules, no build step, no
+dependencies, to be installable as a PWA and deployed to GitHub Pages. Sibling of Kiln, Override and Splice. It is in
+development: most of what the spec describes does not exist yet.
+
+This file holds development facts only: commands, files, conventions, rules. Game design and
+architecture go in dedicated files under `docs/`. Keep this file in step: a task that adds a command, a file, a storage
+key or a rule updates it in the same change.
+
+Read before changing behaviour:
+- `docs/superpowers/specs/2026-12-25-plop-design.md`: the game, soft bodies, look, sound, saving, languages, and the
+  planned file layout. Where other notes and the spec disagree, the spec wins.
+- `docs/superpowers/plans/`: implementation plans.
+- `CONTRIBUTING.md`: code, copy and commit conventions. Follow them.
+
+## Commands
+
+- Run: `python3 tools/serve.py [port]` from the repository root (port 8082, listens on the home network, sends
+  `Cache-Control: no-store` so phones, Safari included, always load fresh files). There is no page to open yet. Avoid
+  ports 8000, 8080 and 8081, which the siblings use.
+- Test: `node --test` (not `node --test tests/`). There are no tests yet.
+
+## Files
+
+- `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
+- `tools/serve.py`: dev server.
+- `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
+- `.github/pull_request_template.md`: change checklist.
+- The planned code layout is in the spec under "Files".
+
+## Working rules
+
+- Every `localStorage` key and cache name starts with `plop-`; the origin is shared with the siblings, and `sw.js` may
+  only delete `plop-` caches.
+- Everything random is seeded. No `Math.random` in `src/`.
+- Conventional Commits. Ask before committing unless the owner has said otherwise for the
+  current work. Work happens on one branch per plan, merged into `master` locally; no pull
+  requests. The process:
+  - A brainstorm that leads to a spec, plan and implementation runs on its own branch.
+  - The owner tests that branch, and it is iterated on (fixes and additions on the same branch)
+    until the owner is content.
+  - **Merge into `master` only on the owner's go-ahead.**
+  - **Never push to origin without the owner's go-ahead for that push.**
+- **No attribution of any kind.** Never add `Co-Authored-By:` trailers or "Generated with"
+  lines (Claude, Claude Code or any other tool) to commits, PR bodies, issues or docs.
+- No em-dashes in UI copy or docs. Use typographic apostrophes (’) in visible text.
+- Visible text only in `lang/`. German follows the rules in `CONTRIBUTING.md`.
+- Rerun `node --test` after changes, and the bot (once it exists) after rule or balance changes.
+- Design decisions go in a spec under `docs/superpowers/specs/`.
+- New site files go into the deploy workflow's copy step and, if needed offline, into `SHELL` in `sw.js` (once they exist).
