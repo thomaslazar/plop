@@ -21,10 +21,14 @@ Read before changing behaviour:
   `manifest.webmanifest`, `sw.js`, `src/`, `lang/`, `icons/`, `fonts/`, `art/` and `tools/*.html`; dot paths, Markdown
   and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. There is no page to open
   yet. Avoid ports 8000, 8080 and 8081, which the siblings use.
-- Test: `node --test` (not `node --test tests/`). There are no tests yet.
+- Test: `node --test` (not `node --test tests/`).
 
 ## Files
 
+- `src/body.js`: soft-body physics: one slime in the jar so far, no contact between slimes and no merging yet. Pure,
+  allocation-free per slime and step. All tuning numbers are the constants at its top. `outline(body)` returns the live
+  points, not a copy.
+- `tests/body.test.mjs`: tests for `src/body.js`.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
 - `tools/serve.py`: dev server.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
