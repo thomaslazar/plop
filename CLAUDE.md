@@ -19,25 +19,33 @@ Read before changing behaviour:
 - Run: `python3 tools/serve.py [port]` (port 8082, listens on the home network, sends `Cache-Control: no-store` so
   phones, Safari included, always load fresh files). It serves only an allow-list: `index.html`, `style.css`,
   `manifest.webmanifest`, `sw.js`, `src/`, `lang/`, `icons/`, `fonts/`, `art/` and `tools/*.html`; dot paths, Markdown
-  and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. There is no page to open
-  yet. Avoid ports 8000, 8080 and 8081, which the siblings use.
+  and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
+  8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`).
 - Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Target: under 0.8.
+- Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
+  running; prints console errors. `--eval JS` and `--run file.mjs` (touches, several pictures) are described at the top
+  of the file. In the page, `import('/src/ui.js')` gives the live `world`. Headless Chromium draws without a graphics
+  chip, so its frame rates say little about a phone.
 
 ## Files
 
-- `src/body.js`: soft-body physics: slimes in the jar, contact between them, where a new slime starts (`spawnY`). Pure,
-  next to no allocation per step. Tuning numbers are the constants at the top of each file. `outline(body)` returns the
-  live points, not a copy.
+- `src/body.js`: soft-body physics: slimes in the jar, contact between them, where a new slime starts (`spawnY`) and
+  first touches something (`landingY`). Pure, next to no allocation per step. Tuning numbers are the constants at the
+  top of each file. `outline(body)` returns the live points, not a copy.
 - `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
   - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
     null for the plop). Ids later in the same list may be gone by then.
   - The joined slime keeps the first id and replaces both at once. While `body.merge` is set, its outline has more points
     than usual and `body.merge` has the two old centres for the faces.
-- `tests/`: `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar); `shape.mjs` holds the shared
-  helpers. Keep slow tests spread over the files, which run in parallel.
+- `src/loop.js`: how many physics steps a frame runs (`stepsDue`). `src/aim.js`: touches to aiming and drops (`aim`).
+  Both pure.
+- `index.html`, `style.css`, `src/ui.js`: the feel test, one plain jar with a speed readout. Its English developer texts
+  are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”.
+- `tests/`: `loop`, `aim`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar);
+  `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
-- `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed.
+- `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
 - `.github/pull_request_template.md`: change checklist.
 - The planned code layout is in the spec under "Files".

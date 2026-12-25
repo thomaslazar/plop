@@ -3,7 +3,8 @@
 An ad-free slime drop-and-merge puzzle for phones. Drop wobbly slimes into a jar, merge two of the same size into a
 bigger one, and keep the pile below the line.
 
-**In development.** There is nothing to play yet.
+**In development.** So far there is only a test page for how the slimes feel: `python3 tools/serve.py`, then open
+<http://localhost:8082>.
 
 ## Docs
 

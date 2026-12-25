@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, TOUCH, createWorld, addBody, removeBody, step, outline, centre, contacts, startMerge, spawnY}
+import {JAR, RADII, TOUCH, createWorld, addBody, removeBody, step, outline, centre, contacts, startMerge, spawnY, landingY}
   from '../src/body.js';
-import {area, overlap, sharedEdge, SEEDS, run, pile, assertSound} from './shape.mjs';
+import {area, overlap, distance, sharedEdge, SEEDS, run, pile, assertSound} from './shape.mjs';
 
 for (const seed of SEEDS) test(`40 slimes come to rest without tangling, seed ${seed}`, () => {
   const {world, events} = pile(seed, {each: w => assertSound(w)});
@@ -110,4 +110,33 @@ test('a new slime starts at a fixed height, or above whatever is in the way', ()
   assert.equal(overlap(world), 0);
   assert.ok(Math.hypot(110 - 100, y + 20) < 35 + 22 + 4, 'just above it');
   assert.equal(centre(b).y, y);
+});
+
+test('the landing place in an empty jar is on the floor or in its rounded corner', () => {
+  const world = createWorld(), c = JAR.corner;
+  for (const level of [0, 2, 4]) {
+    const y = landingY(world, level, JAR.w / 2), r = JAR.h - y;
+    assert.ok(r >= RADII[level] && r < RADII[level] + 1, `floor at ${r}`);
+    for (const x of [0, 40, JAR.w]) {
+      const at = Math.min(Math.max(x, r), JAR.w - r), dx = Math.max(0, c - at, at - JAR.w + c);
+      const reach = Math.hypot(dx, landingY(world, level, x) - (JAR.h - c)) + r;
+      assert.ok(Math.abs(reach - c) < 1e-6, `level ${level} at ${x} reaches ${reach}`);
+    }
+  }
+});
+
+test('the landing place is where a round slime coming down first touches the pile', () => {
+  let touched = 0;
+  for (const seed of [1, 2]) {
+    const {world} = pile(seed, {count: 20, rest: 1});
+    for (const level of [0, 2, 4]) for (let x = 40; x <= JAR.w - 40; x += 6) {
+      const y = landingY(world, level, x), r = JAR.h - landingY(createWorld(), level, JAR.w / 2);
+      const gap = at => Math.min(...world.bodies.map(b => distance(x, at, outline(b)))) - r;
+      for (let at = spawnY(world, level, x); at < y; at += 3) assert.ok(gap(at) > -1e-6, `touches before, at ${at}`);
+      if (y === landingY(createWorld(), level, x)) continue;
+      assert.ok(Math.abs(gap(y)) < 1e-6, `gap ${gap(y)}`);
+      touched++;
+    }
+  }
+  assert.ok(touched > 100);
 });

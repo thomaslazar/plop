@@ -54,7 +54,8 @@ export function addBody(world, level, x, y, vy) {
 
 // The ring encloses the same area as the circle, so its points lie slightly outside it.
 export const ringRadius = (r, n) => r * Math.sqrt(2 * Math.PI / (n * Math.sin(2 * Math.PI / n)));
-const startX = (level, x) => {
+// The nearest x to the given one where a new slime fits between the walls.
+export const startX = (level, x) => {
   const ring = ringRadius(RADII[level], 12 + 2 * level);
   return Math.min(Math.max(x, ring), JAR.w - ring);
 };
@@ -444,9 +445,20 @@ function touches(a, b) {
 
 // Height of the centre for a new slime at x: just above the rim, or just above the highest slime in the way.
 export function spawnY(world, level, x) {
-  const n = 12 + 2 * level, r = ringRadius(RADII[level], n) + GAP;
-  let y = -r;
+  const r = ringRadius(RADII[level], 12 + 2 * level) + GAP;
+  return restY(world, startX(level, x), r, -r);
+}
+
+// Height of the centre where a round slime dropped at x first touches a slime now in the jar, or the floor.
+export function landingY(world, level, x) {
+  const r = ringRadius(RADII[level], 12 + 2 * level), c = Math.max(JAR.corner, r);
   x = startX(level, x);
+  const dx = Math.max(0, c - x, x - JAR.w + c);
+  return restY(world, x, r, JAR.h - c + Math.sqrt(Math.max(0, (c - r) * (c - r) - dx * dx)));
+}
+
+// Height of the centre of a circle that comes down at x and stops at the first slime, or at y if none is in the way.
+function restY(world, x, r, y) {
   for (const {p, n} of world.bodies) for (let i = 0, h = 2 * n - 2; i < 2 * n; h = i, i += 2) {
     const ax = p[h], ay = p[h + 1], ex = p[i] - ax, ey = p[i + 1] - ay, dx = x - ax;
     // Resting on the corner of the skin.

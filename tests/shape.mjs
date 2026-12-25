@@ -120,7 +120,7 @@ export function sharedEdge(p, q, touch) {
   return {length: shared.length, gap: Math.max(...shared)};
 }
 // Distance from a place to an outline.
-function distance(x, y, q) {
+export function distance(x, y, q) {
   let near = Infinity;
   for (let j = 0, h = q.length - 2; j < q.length; h = j, j += 2) {
     const dx = q[j] - q[h], dy = q[j + 1] - q[h + 1];
