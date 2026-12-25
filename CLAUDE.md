@@ -34,6 +34,10 @@ Read before changing behaviour:
 - `src/body.js`: soft-body physics: slimes in the jar, contact between them, where a new slime starts (`spawnY`) and
   first touches something (`landingY`). Pure, next to no allocation per step. Tuning numbers are the constants at the
   top of each file. `outline(body)` returns the live points, not a copy.
+  - The slow swing between wide and tall is not a spring of the skin: `swing` stretches the rest shape at every hit
+    (`wide`, `lean`) and lets it swing back. A slime sleeps only once that has died down.
+  - `DENT` limits how far two slimes press into each other. It is what keeps slimes from squeezing through the pile;
+    making the skins stiffer does not.
 - `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
   - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
     null for the plop). Ids later in the same list may be gone by then.
@@ -45,8 +49,8 @@ Read before changing behaviour:
   are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. “Sharp”
   switches between the full pixel ratio and at most 2. The readout counts from the last button
   on and only while slimes move; “physics max” is the busiest half second.
-- `tests/`: `loop`, `aim`, `speed`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar);
-  `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
+- `tests/`: `loop`, `aim`, `speed`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar),
+  `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile); `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
