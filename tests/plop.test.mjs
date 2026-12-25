@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, createWorld, outline, contacts, startMerge} from '../src/body.js';
-import {area, random, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
+import {area, depth, random, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
 
 for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`, () => {
   const {world, a, b} = buried(seed, 8, 10), plops = [];
@@ -19,18 +19,37 @@ for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`
   assert.equal(world.bodies.length, 10);
 });
 
-for (const seed of SEEDS) test(`merging everything that can merge stays sound, seed ${seed}`, () => {
-  const world = createWorld(), next = random(seed);
-  let merges = 0;
-  for (let i = 0; i < 100; i++) {
-    spawn(world, Math.floor(next() * 5), next() * JAR.w);
-    run(world, 0.2, () => {
-      assertSound(world, 6);
-      for (const [a, b] of contacts(world)) {
-        const level = get(world, a)?.level;
-        if (level === get(world, b)?.level) merges += startMerge(world, a, b, level < 8 ? level + 1 : null);
-      }
-    });
-  }
-  assert.ok(merges > 60, `${merges} merges`);
-});
+// Seed, smallest and largest level, drops, most slimes at once. The last two once threw a neighbour of a merge.
+const ROUNDS = [...SEEDS.map(seed => [seed, 0, 4, 100, Infinity]), [36, 3, 7, 80, 30], [43, 0, 4, 80, 30]];
+for (const [seed, low, high, drops, most] of ROUNDS) {
+  test(`merging everything that can merge stays sound, levels ${low} to ${high}, seed ${seed}`, () => {
+    const world = createWorld(), next = random(seed);
+    let merges = 0, before = [];
+    const note = () => { before = world.bodies.filter(b => b.landed && !b.merge).map(b => ({b, vx: b.vx, vy: b.vy})); };
+    // How many merge is chance: a round with few goes on a little longer, so that every seed checks enough of them.
+    for (let i = 0; i < drops || merges <= 0.6 * drops && i < 1.2 * drops; i++) {
+      if (world.bodies.length < most) spawn(world, low + Math.floor(next() * (high - low + 1)), next() * JAR.w);
+      note();
+      run(world, 0.2, () => {
+        assertSound(world, 6);
+        for (const {b, vx, vy} of before) {
+          if (b.merge || !world.bodies.includes(b) || Math.hypot(vx, vy) > 250) continue;
+          const kick = Math.hypot(b.vx - vx, b.vy - vy);
+          assert.ok(kick < 400, `slime ${b.id} of level ${b.level} is kicked by ${kick}`);
+        }
+        for (const [a, b] of contacts(world)) {
+          const level = get(world, a)?.level;
+          if (level !== get(world, b)?.level || !startMerge(world, a, b, level < 8 ? level + 1 : null)) continue;
+          merges++;
+          const p = outline(get(world, a));
+          for (const o of world.bodies) if (o.id !== a) {
+            const d = Math.max(depth(o.p, p), depth(p, o.p));
+            assert.ok(d < 4, `the joined slime ${a} covers slime ${o.id} by ${d}`);
+          }
+        }
+        note();
+      });
+    }
+    assert.ok(merges > 0.6 * drops, `${merges} merges`);
+  });
+}

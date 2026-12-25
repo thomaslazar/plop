@@ -8,7 +8,9 @@ import {RADII, STEP, JAR, CORE, ORDER, TOUCH, ringRadius, setSize, setSkin, remo
 
 const MERGE = 0.3;      // seconds from the first touch to one round slime
 const SWELL = 0.12;     // seconds the biggest pair goes on swelling before it vanishes
-const NECK = 0.25;      // half the width of the neck at the start of a merge, share of the radius
+const NECK = 0.25;      // half the width of the neck at the start of a merge, share of the radius, if the edge allows
+const GRAIN = 2;        // how finely the skins are searched for the shared edge
+const CROWD = 3;        // no corner this close to the opening, in steps of GRAIN
 const PLOP = [72, 84];  // radius of the biggest pair when it has joined, and when it vanishes
 const CARRY = 400;      // top speed of a joined slime, units/s
 const SHOCK = 160;      // how hard a plop shakes the others, units/s
@@ -22,8 +24,9 @@ const LEAST = 0.02;     // smallest angle between neighbouring points of a mergi
 export function startMerge(world, idA, idB, level) {
   const {bodies} = world, a = bodies.find(b => b.id === idA), b = bodies.find(b => b.id === idB);
   if (!a || !b || a === b || a.merge || b.merge) return false;
-  const c = findContact(a, b), ringA = openRing(a, c, 1), ringB = openRing(b, c, -1);
-  const p = Float64Array.from([...ringA, ...ringB]), n = p.length / 2, r = level === null ? PLOP[0] : RADII[level];
+  const placesA = trace(a), c = findContact(a, b, placesA);
+  const p = Float64Array.from([...openRing(a, placesA, c, 1), ...openRing(b, trace(b), c, -1)]);
+  const n = p.length / 2, r = level === null ? PLOP[0] : RADII[level];
   let vx = (a.vx + b.vx) / 2, vy = (a.vy + b.vy) / 2;
   const slow = Math.min(1, CARRY / (Math.hypot(vx, vy) || 1));
   vx *= slow; vy *= slow;
@@ -49,19 +52,38 @@ export function startMerge(world, idA, idB, level) {
   return true;
 }
 
-// Middle of the shared edge of two slimes, and the direction from a to b that parts them best there.
-function findContact(a, b) {
-  let x = 0, y = 0, count = 0, best = Infinity, close;
-  for (const [s, o] of [[a, b], [b, a]]) for (let i = 0; i < 2 * s.n; i += 2) {
-    const px = s.p[i], py = s.p[i + 1], d = findFoot(o, findEdge(o, px, py, 0), px, py);
-    const mx = (px + footX) / 2, my = (py + footY) / 2;
-    if (d < best) { best = d; close = {x: mx, y: my}; }
-    if (d <= TOUCH || within >= 0) { x += mx; y += my; count++; }
+// Places along the skin about GRAIN apart, all corners among them.
+function trace(b) {
+  const {p, n} = b, places = [];
+  for (let i = 0; i < 2 * n; i += 2) {
+    const j = (i + 2) % (2 * n), dx = p[j] - p[i], dy = p[j + 1] - p[i + 1];
+    const count = Math.max(1, Math.round(Math.hypot(dx, dy) / GRAIN));
+    for (let k = 0; k < count; k++) places.push({x: p[i] + dx * k / count, y: p[i + 1] + dy * k / count, corner: !k});
   }
-  const c = count ? {x: x / count, y: y / count} : close, middle = Math.atan2(b.y - a.y, b.x - a.x);
+  return places;
+}
+
+// Middle of the longest edge two slimes share, half its length in places, and the direction from a to b that parts them
+// best there. A third slime may lie between two shared edges, so an average of all of them would not do.
+function findContact(a, b, places) {
+  const count = places.length;
+  let best = Infinity, middle = 0, longest = 0;
+  const feet = places.map((q, i) => {
+    const d = findFoot(b, findEdge(b, q.x, q.y, 0), q.x, q.y), foot = {x: footX, y: footY};
+    if (d < best) { best = d; middle = i; }
+    foot.shared = d <= TOUCH || within >= 0;
+    return foot;
+  });
+  // Twice round, so that an edge across the start of the ring counts as one.
+  for (let i = 0, run = 0; i < 2 * count; i++) {
+    run = feet[i % count].shared ? Math.min(run + 1, count) : 0;
+    if (run > longest) { longest = run; middle = (i - (run >> 1) + count) % count; }
+  }
+  const c = {x: (places[middle].x + feet[middle].x) / 2, y: (places[middle].y + feet[middle].y) / 2,
+    half: Math.max(1, longest - 1 >> 1)}, towards = Math.atan2(b.y - a.y, b.x - a.x);
   best = Infinity;
   for (let k = -TURNS; k <= TURNS; k++) {
-    const angle = middle + k * Math.PI / 2 / TURNS, nx = Math.cos(angle), ny = Math.sin(angle);
+    const angle = towards + k * Math.PI / 2 / TURNS, nx = Math.cos(angle), ny = Math.sin(angle);
     // How far points lie on the wrong side of the line; a small turn is preferred among equals.
     let wrong = Math.abs(k) / TURNS;
     for (const [s, side] of [[a, 1], [b, -1]]) for (let i = 0; i < 2 * s.n; i += 2) {
@@ -72,22 +94,25 @@ function findContact(a, b) {
   return c;
 }
 
-// The points of a ring from one side of the contact round to the other, without those at the contact itself.
+// The points of a ring from one side of the contact round to the other. The opening lies within the shared edge, so the
+// joined outline covers nothing that the two slimes did not cover before.
 // side is 1 for the slime behind the contact, -1 for the one in front of it.
-function openRing(b, c, side) {
-  const {p, n} = b, m = 2 * n, ring = [], dist = i => Math.hypot(p[i] - c.x, p[i + 1] - c.y);
+function openRing(b, places, c, side) {
+  const count = places.length, ring = [], far = q => Math.hypot(q.x - c.x, q.y - c.y);
+  const half = Math.min(c.half, Math.max(1, Math.round(NECK * b.r / GRAIN)));
   let k = 0;
-  for (let i = 2; i < m; i += 2) if (dist(i) < dist(k)) k = i;
-  let first = (k + 2) % m, last = (k + m - 2) % m;
-  while (dist(first) < NECK * b.r) first = (first + 2) % m;
-  while (dist(last) < NECK * b.r) last = (last + m - 2) % m;
-  for (let i = first; ; i = (i + 2) % m) {
+  for (let i = 1; i < count; i++) if (far(places[i]) < far(places[k])) k = i;
+  for (let i = half; i <= count - half; i++) {
+    const q = places[(k + i) % count];
+    // Corners right next to the opening would only crowd the neck.
+    const beside = Math.min(i - half, count - half - i);
+    if (beside && (!q.corner || beside < CROWD)) continue;
     // Keeps the two sides of the notch apart: they lay on each other.
-    const x = p[i] - c.x, y = p[i + 1] - c.y, across = x * c.ny - y * c.nx;
-    const over = Math.max(0, side * (x * c.nx + y * c.ny) + 0.3 + 0.06 * across * across / b.r);
-    ring.push(p[i] - side * over * c.nx, p[i + 1] - side * over * c.ny);
-    if (i === last) return ring;
+    const x = q.x - c.x, y = q.y - c.y, across = x * c.ny - y * c.nx;
+    const past = Math.max(0, side * (x * c.nx + y * c.ny) + 0.3 + 0.06 * across * across / b.r);
+    ring.push(q.x - side * past * c.nx, q.y - side * past * c.ny);
   }
+  return ring;
 }
 
 // Moves the rest shape of a merging slime on.

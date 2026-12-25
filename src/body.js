@@ -30,7 +30,7 @@ const SOFT = 0.25;      // wobble left per step where a skin presses against ano
 const SLIDE = 0.2;      // friction between slimes
 const FALL = 1600;      // top falling speed, units/s: 13 units per step, so nothing passes through a small slime
 const JUMP = 15;        // no point moves further than this in one step
-const LIFT = 200;       // no slime ever rises faster than this, units/s, so nothing is thrown
+const LIFT = 200;       // no slime rises faster than this, units/s, and no merge pushes one faster in any direction
 export const TOUCH = 1;        // skins this close touch
 const GAP = 2;          // between a new slime and the rim or the slime under it
 const AROUND = 3;       // edges to look at on both sides for the nearest one
@@ -44,7 +44,7 @@ export function createWorld() {
 
 export function addBody(world, level, x, y, vy) {
   const body = {id: world.nextId++, level, vx: 0, vy, landed: false, grounded: false, floored: false, merge: null,
-    turnX: 1, turnY: 0, fromY: y, l: 0, t: 0, rt: 0, bt: 0};
+    turnX: 1, turnY: 0, fromX: x, fromY: y, nudged: false, l: 0, t: 0, rt: 0, bt: 0};
   setSize(body, level);
   x = startX(level, x);
   setSkin(body, body.rest.map((v, i) => v + (i % 2 ? y : x)), body.rest.map((_, i) => i % 2 ? vy : 0));
@@ -155,7 +155,8 @@ function predict(b) {
   const pull = (b.merge ? GRIP : 1) * SHAPE * GRAVITY / b.r * STEP;
   c /= l; s /= l;
   b.turnX = c; b.turnY = s;
-  b.fromY = b.y;
+  b.fromX = b.x; b.fromY = b.y;
+  b.nudged = false;
   // The top speed holds for the slime as a whole.
   const slow = Math.min(0, FALL - b.vy);
   // Offset of each point from its place in the round shape: pulled to zero, and to the average of its neighbours.
@@ -242,9 +243,15 @@ function holdOrder(b) {
   }
 }
 
-// Keeps a slime from rising too fast: what pushed it stays a little inside it and lifts it over the next steps.
+// Keeps a slime from rising too fast, and one next to a merge from being pushed too fast in any direction: what pushed
+// it stays a little inside it and moves it over the next steps.
 function holdLift(b) {
   findCentre(b);
+  if (b.nudged) {
+    const x = b.x - b.fromX, y = b.y - b.fromY, way = Math.sqrt(x * x + y * y);
+    const most = Math.max(LIFT, Math.sqrt(b.vx * b.vx + b.vy * b.vy) + GRAVITY * STEP) * STEP;
+    if (way > most) shift(b, x * (most / way - 1), y * (most / way - 1));
+  }
   const back = b.fromY - LIFT * STEP - b.y;
   if (back > 0) shift(b, 0, back);
 }
@@ -380,6 +387,8 @@ function holdSkins(bodies, events) {
       a.grounded = b.grounded = true;
       land(a, events); land(b, events);
     }
+    if (a.merge) b.nudged = true;
+    if (b.merge) a.nudged = true;
     const g = fromI, h = toI, t = along, s = 1 - t;
     if (!(depth > 0 && depth < Infinity)) continue;
     const nx = (footX - p[i]) / depth, ny = (footY - p[i + 1]) / depth;
@@ -401,6 +410,8 @@ function holdCores(bodies) {
   for (let i = 1; i < bodies.length; i++) for (let j = 0; j < i; j++) {
     const a = bodies[i], b = bodies[j], r = a.core + b.core, dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
     if (d >= r * r || d === 0) continue;
+    if (a.merge) b.nudged = true;
+    if (b.merge) a.nudged = true;
     const k = (r / Math.sqrt(d) - 1) / (a.n + b.n);
     shift(a, dx * k * b.n, dy * k * b.n);
     shift(b, -dx * k * a.n, -dy * k * a.n);
