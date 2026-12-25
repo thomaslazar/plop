@@ -1,0 +1,169 @@
+<h2>Which slimes feel like Plop?</h2>
+<p class="subtitle">The colours no longer run in rainbow order. B2 and D2 are new. Faces and the number of sizes are placeholders. Click the one you like best. The movement is only a hint, not the real physics.</p>
+<style>
+  .slimes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+  .slimes canvas{width:100%;display:block}
+  .slimes .card-body p{margin:.3em 0 0}
+</style>
+<div class="cards slimes" id="slimes"></div>
+<script>
+(() => {
+const W = 340, H = 520, TAU = Math.PI * 2, N = 72;
+const RAD = [13, 17, 22, 28, 35, 43, 52, 62, 74];
+const JAR = { x: 22, y: 70, w: 296, h: 360, r: 46 };
+const STYLES = [
+  { id: 'jelly', name: 'A. Fruit jelly', text: 'See-through sweets with light inside and small bubbles. No outlines. Shows wobble best, because the light moves with the body.',
+    hue: [350, 25, 48, 95, 160, 190, 225, 270, 315] },
+  { id: 'book', name: 'B. Picture book', text: 'Soft paint, a loose outline in a darker shade of the same colour, rosy cheeks. The cosiest and warmest one.',
+    hue: [8, 32, 46, 78, 140, 178, 212, 262, 335] },
+  { id: 'sticker', name: 'C. Stickers', text: 'Flat bright colour with a white rim, big simple faces. The easiest to tell apart in a full jar, but the least gooey.',
+    hue: [355, 24, 47, 88, 155, 188, 218, 268, 322] },
+  { id: 'glow', name: 'D. Night glow', text: 'Glowing slimes in a dark jar. The prettiest merges, because light can flare. Calm rather than cheerful.',
+    hue: [345, 20, 50, 100, 158, 188, 215, 265, 305] },
+];
+// size order, smallest first: cyan, pink, yellow, violet, lime, red, blue, orange, mint
+const ORDER = [5, 8, 2, 7, 3, 0, 6, 1, 4];
+for (const id of ['book', 'glow']) { const i = STYLES.findIndex(s => s.id === id); STYLES.splice(i + 1, 0, { ...STYLES[i], ...(id === 'book'
+  ? { id: 'book2', name: 'B2. Picture book, vibrant', text: 'New. The same paint, outlines and cheeks as B, with colours as strong as in A.', hue: STYLES[0].hue }
+  : { id: 'glow2', name: 'D2. Day glow', text: 'New. The glowing slimes of D in a light jar: bright centres and a coloured shine around each one.' }) }) }
+for (const s of STYLES) s.hue = ORDER.map(i => s.hue[i]);
+let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 };
+
+// a rough packing: circles settle, then each outline is cut flat where neighbours press on it
+const B = [8, 7, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0].map((l, i) => ({ l, r: RAD[l], x: 50 + rnd() * 240, y: 380 - i * 26, p: rnd() * 6 }));
+for (let k = 0; k < 5000; k++) {
+  for (const b of B) b.y += .35;
+  for (let q = 0; q < 3; q++) {
+    for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) {
+      const a = B[i], b = B[j], dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1, o = .95 * (a.r + b.r) - d;
+      if (o > 0) { const m = a.r ** 2 + b.r ** 2, u = o * b.r ** 2 / m / d, v = o * a.r ** 2 / m / d; a.x += dx * u; a.y += dy * u; b.x -= dx * v; b.y -= dy * v }
+    }
+    for (const b of B) { b.x = Math.max(JAR.x + b.r * .95, Math.min(JAR.x + JAR.w - b.r * .95, b.x)); b.y = Math.min(JAR.y + JAR.h - b.r * .93, b.y) }
+  }
+}
+const inJar = (x, y) => {
+  const l = JAR.x + 4, r = JAR.x + JAR.w - 4, b = JAR.y + JAR.h - 4, c = JAR.r - 4;
+  if (x < l || x > r || y > b) return false;
+  if (y > b - c) { const cx = x < l + c ? l + c : x > r - c ? r - c : x; return Math.hypot(x - cx, y - (b - c)) <= c }
+  return true;
+};
+for (const b of B) {
+  const F = 1.17; let R = [];
+  for (let k = 0; k < N; k++) {
+    const t = k / N * TAU, c = Math.cos(t), s = Math.sin(t); let R0 = b.r * F;
+    for (const o of B) if (o !== b) {
+      const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy), g = (c * dx + s * dy) / d;
+      if (g > .05 && d < F * (b.r + o.r)) R0 = Math.min(R0, ((d * d + (b.r * F) ** 2 - (o.r * F) ** 2) / (2 * d) - 1.2) / g);
+    }
+    while (R0 > 2 && !inJar(b.x + c * R0, b.y + s * R0)) R0 -= .5;
+    R.push(R0);
+  }
+  for (let q = 0; q < 5; q++) R = R.map((v, k) => Math.min(v, (R[(k + 1) % N] + v * 2 + R[(k + N - 1) % N]) / 4));
+  b.R = R;
+}
+const dome = r => Array.from({ length: N }, (_, k) => { const s = Math.sin(k / N * TAU); return s > 0 ? Math.min(r * 1.12, r * .74 / Math.max(s, .01)) : r * (1.12 - .16 * -s) });
+
+function path(g, b, time, grow = 0) {
+  const pts = b.R.map((v, k) => { const t = k / N * TAU, w = 1 + .012 * Math.sin(3 * t + time * 2.2 + b.p) + (b.free ? .05 * Math.sin(2 * t + 1.5 + time * 3) : 0); return [b.x + Math.cos(t) * (v * w + grow), b.y + Math.sin(t) * (v * w + grow)] });
+  g.beginPath();
+  for (let k = 0; k < N; k++) { const p = pts[k], n = pts[(k + 1) % N], m = [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2]; k ? g.quadraticCurveTo(p[0], p[1], m[0], m[1]) : g.moveTo(m[0], m[1]) }
+  const p = pts[0], n = pts[1]; g.quadraticCurveTo(p[0], p[1], (p[0] + n[0]) / 2, (p[1] + n[1]) / 2); g.closePath();
+}
+const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+const dot = (g, x, y, rx, ry = rx) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill() };
+const arc = (g, x, y, r, a, b) => { g.beginPath(); g.arc(x, y, r, a, b); g.stroke() };
+
+// nine moods, one per size
+function face(g, b, ink, o) {
+  const u = b.r, x = b.x, y = b.y + u * .04, e = u * .36, big = o.eye * u; g.fillStyle = g.strokeStyle = ink; g.lineWidth = Math.max(1.3, u * o.line); g.lineCap = g.lineJoin = 'round';
+  if (o.cheek) { g.fillStyle = o.cheek; dot(g, x - e * 1.5, y + u * .2, u * .14, u * .09); dot(g, x + e * 1.5, y + u * .2, u * .14, u * .09); g.fillStyle = ink }
+  const open = s => { g.fillStyle = ink; dot(g, x + s * e, y, big, big * 1.15); if (u > 15) { g.fillStyle = o.spark; dot(g, x + s * e - big * .3, y - big * .4, big * .36); g.fillStyle = ink } };
+  const happy = s => arc(g, x + s * e, y + big * .4, big, Math.PI * 1.1, Math.PI * 1.9), sleepy = s => arc(g, x + s * e, y - big * .3, big, Math.PI * .1, Math.PI * .9);
+  const eyes = [[open, open], [happy, happy], [open, open], [sleepy, sleepy], [open, happy], [open, open], [happy, happy], [open, open], [sleepy, sleepy]][b.l];
+  eyes[0](-1); eyes[1](1);
+  const m = y + u * .2, w = u * .12;
+  switch (b.l) {
+    case 0: case 5: dot(g, x, m + w * .5, w * .6, w * .75); break;                             // surprised
+    case 2: case 7: arc(g, x - w * .7, m, w * .7, 0, Math.PI); arc(g, x + w * .7, m, w * .7, 0, Math.PI); break;   // cat mouth
+    case 1: case 6: g.beginPath(); g.arc(x, m - w * .2, w * 1.3, 0, Math.PI); g.closePath(); g.fill(); break;      // laugh
+    case 3: arc(g, x, m, w * .6, 0, Math.PI); break;
+    default: arc(g, x, m - w * .6, w * 1.2, Math.PI * .15, Math.PI * .85);                     // smile
+  }
+}
+const DRAW = {
+  jelly(g, b, h, t) {
+    const { x, y, r } = b; path(g, b, t);
+    const f = g.createRadialGradient(x + r * .25, y + r * .45, r * .1, x, y, r * 1.25); f.addColorStop(0, hsl(h, 98, 80, .92)); f.addColorStop(.6, hsl(h, 88, 66, .88)); f.addColorStop(1, hsl(h, 78, 52, .92));
+    g.fillStyle = f; g.fill(); g.save(); g.clip();
+    g.strokeStyle = hsl(h, 100, 90, .55); g.lineWidth = r * .1; path(g, b, t, -r * .06); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 5; i++) dot(g, x + Math.sin(i * 2.4 + b.p) * r * .65, y + r * .7 - ((t * .05 + i * .23) % 1) * r * 1.3, r * (.03 + .012 * i));
+    g.fillStyle = 'rgba(255,255,255,.8)'; g.save(); g.translate(x - r * .45, y - r * .6); g.rotate(-.55); dot(g, 0, 0, r * .25, r * .1); g.restore(); dot(g, x - r * .74, y - r * .3, r * .05);
+    g.restore(); face(g, b, hsl(h, 60, 20), { eye: .095, line: .055, spark: '#fff', cheek: hsl(h - 12, 95, 52, .4) });
+  },
+  book(g, b, h, t) {
+    const { x, y, r } = b; path(g, b, t); g.fillStyle = hsl(h, 62, 74); g.fill(); g.save(); g.clip();
+    g.fillStyle = hsl(h - 8, 52, 63, .6); g.beginPath(); g.rect(x - r * 2, y - r * 2, r * 4, r * 4); g.ellipse(x - r * .18, y - r * .25, r * 1.08, r * 1.02, 0, 0, TAU, true); g.fill();
+    g.fillStyle = hsl(h + 8, 85, 88, .7); g.save(); g.translate(x - r * .4, y - r * .58); g.rotate(-.5); dot(g, 0, 0, r * .3, r * .12); g.restore();
+    g.strokeStyle = hsl(h, 60, 94, .28); g.lineWidth = Math.max(.8, r * .025); for (let i = -3; i < 4; i++) { g.beginPath(); g.moveTo(x + i * r * .3 - r * .3, y + r * .9); g.lineTo(x + i * r * .3 + r * .1, y + r * .35); g.stroke() }
+    g.restore(); path(g, b, t, -.8); g.strokeStyle = hsl(h - 6, 45, 42); g.lineWidth = 1.4 + r * .018; g.stroke();
+    face(g, b, hsl(h - 10, 40, 24), { eye: .075, line: .05, spark: '#fff8ee', cheek: hsl(5, 80, 62, .5) });
+  },
+  sticker(g, b, h, t) {
+    const { x, y, r } = b; path(g, b, t, -.2); g.fillStyle = '#fff'; g.shadowColor = 'rgba(40,40,80,.3)'; g.shadowBlur = 5; g.shadowOffsetY = 2; g.fill(); g.shadowColor = 'transparent';
+    const rim = 1.8 + r * .035; path(g, b, t, -rim); g.fillStyle = hsl(h, 86, 62); g.fill(); g.save(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,.28)'; dot(g, x - r * .35, y - r * .75, r * .75, r * .4); g.restore();
+    face(g, b, '#28223c', { eye: .15, line: .075, spark: '#fff', cheek: 'rgba(255,90,120,.4)' });
+  },
+  glow(g, b, h, t) {
+    const { x, y, r } = b, pulse = .5 + .5 * Math.sin(t * 1.3 + b.p); path(g, b, t);
+    const f = g.createRadialGradient(x, y + r * .15, 0, x, y, r * 1.2); f.addColorStop(0, hsl(h, 100, 76 + pulse * 6, .98)); f.addColorStop(.5, hsl(h, 88, 56, .85)); f.addColorStop(1, hsl(h, 80, 30, .85));
+    g.shadowColor = hsl(h, 100, 60, .8); g.shadowBlur = 10 + pulse * 6; g.fillStyle = f; g.fill(); g.shadowColor = 'transparent'; g.shadowBlur = 0;
+    path(g, b, t, -1); g.strokeStyle = hsl(h, 100, 82, .8); g.lineWidth = 1.3; g.stroke();
+    g.fillStyle = hsl(h, 100, 93, .75); for (let i = 0; i < 6; i++) dot(g, x + Math.sin(i * 2.1 + b.p) * r * .68, y + Math.cos(i * 3.3 + b.p) * r * .6, r * .022 + .3);
+    face(g, b, hsl(h, 70, 11), { eye: .085, line: .055, spark: hsl(h, 100, 92) });
+  },
+  book2(g, b, h, t) {
+    const { x, y, r } = b; path(g, b, t); g.fillStyle = hsl(h, 92, 69); g.fill(); g.save(); g.clip();
+    g.fillStyle = hsl(h - 8, 84, 56, .6); g.beginPath(); g.rect(x - r * 2, y - r * 2, r * 4, r * 4); g.ellipse(x - r * .18, y - r * .25, r * 1.08, r * 1.02, 0, 0, TAU, true); g.fill();
+    g.fillStyle = hsl(h + 8, 100, 90, .8); g.save(); g.translate(x - r * .4, y - r * .58); g.rotate(-.5); dot(g, 0, 0, r * .3, r * .12); g.restore();
+    g.strokeStyle = hsl(h, 60, 94, .28); g.lineWidth = Math.max(.8, r * .025); for (let i = -3; i < 4; i++) { g.beginPath(); g.moveTo(x + i * r * .3 - r * .3, y + r * .9); g.lineTo(x + i * r * .3 + r * .1, y + r * .35); g.stroke() }
+    g.restore(); path(g, b, t, -.8); g.strokeStyle = hsl(h - 6, 65, 38); g.lineWidth = 1.4 + r * .018; g.stroke();
+    face(g, b, hsl(h - 10, 55, 19), { eye: .075, line: .05, spark: '#fff8ee', cheek: hsl(350, 92, 58, .5) });
+  },
+  glow2(g, b, h, t) {
+    const { x, y, r } = b, pulse = .5 + .5 * Math.sin(t * 1.3 + b.p); path(g, b, t);
+    const f = g.createRadialGradient(x, y + r * .15, 0, x, y, r * 1.2); f.addColorStop(0, hsl(h, 100, 88 + pulse * 5, .98)); f.addColorStop(.5, hsl(h, 96, 70, .95)); f.addColorStop(1, hsl(h, 92, 54, .95));
+    g.shadowColor = hsl(h, 100, 55, .85); g.shadowBlur = 14 + pulse * 9; g.fillStyle = f; g.fill(); g.shadowColor = 'transparent'; g.shadowBlur = 0;
+    path(g, b, t, -1); g.strokeStyle = hsl(h, 100, 93, .9); g.lineWidth = 1.3; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 6; i++) dot(g, x + Math.sin(i * 2.1 + b.p) * r * .68, y + Math.cos(i * 3.3 + b.p) * r * .6, r * .022 + .3);
+    face(g, b, hsl(h, 70, 16), { eye: .085, line: .055, spark: hsl(h, 100, 92) });
+  },
+};
+const LOOK = {
+  jelly: { bg: ['#fff7f2', '#ffe6ea'], glass: 'rgba(255,255,255,.65)', rim: 'rgba(222,140,160,.65)', line: 'rgba(210,90,120,.55)', ink: '#a2566c' },
+  book: { bg: ['#f8efdc', '#efdfc2'], glass: 'rgba(255,252,240,.7)', rim: '#a98d6b', line: '#b98a66', ink: '#806648' },
+  book2: { bg: ['#fff6e2', '#fbe6c0'], glass: 'rgba(255,254,246,.8)', rim: '#b98a5e', line: '#d0774a', ink: '#806648' },
+  glow2: { bg: ['#fbfaff', '#ebe8fb'], glass: 'rgba(255,255,255,.75)', rim: 'rgba(150,145,215,.6)', line: 'rgba(225,95,145,.6)', ink: '#625c9c' },
+  sticker: { bg: ['#dff3ff', '#c5e4fb'], glass: 'rgba(255,255,255,.5)', rim: '#fff', line: '#ff6f91', ink: '#3d6484' },
+  glow: { bg: ['#171635', '#0c0d22'], glass: 'rgba(130,140,255,.08)', rim: 'rgba(165,175,255,.55)', line: 'rgba(255,170,200,.6)', ink: '#aeb4ee' },
+};
+function scene(g, s, t) {
+  const L = LOOK[s.id], bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, L.bg[0]); bg.addColorStop(1, L.bg[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const { x, y, w, h, r } = JAR; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + h - r); g.arcTo(x, y + h, x + r, y + h, r); g.lineTo(x + w - r, y + h); g.arcTo(x + w, y + h, x + w, y + h - r, r); g.lineTo(x + w, y);
+  g.fillStyle = L.glass; g.fill(); g.strokeStyle = L.rim; g.lineWidth = 5; g.lineCap = 'round'; g.stroke();
+  g.setLineDash([6, 7]); g.lineWidth = 1.6; g.strokeStyle = L.line; g.beginPath(); g.moveTo(x + 8, y + 24); g.lineTo(x + w - 8, y + 24); g.stroke(); g.setLineDash([]);
+  for (const b of B) DRAW[s.id](g, b, s.hue[b.l], t);
+  DRAW[s.id](g, { l: 3, r: 28, x: 215, y: 36, p: 1, free: true, R: Array(N).fill(28) }, s.hue[3], t);
+  let px = 13; const k = .385, gap = (W - 26 - RAD.reduce((a, v) => a + v * 2 * k, 0)) / 8;
+  RAD.forEach((v, l) => { const q = v * k; DRAW[s.id](g, { l, r: q, x: px + q, y: 506 - q * .74, p: l, R: dome(q * .92) }, s.hue[l], t); px += 2 * q + gap });
+}
+const root = document.getElementById('slimes'), still = matchMedia('(prefers-reduced-motion: reduce)').matches, all = [];
+for (const s of STYLES) {
+  const c = document.createElement('div'); c.className = 'card'; c.dataset.choice = s.id; c.onclick = () => toggleSelect(c);
+  c.innerHTML = `<canvas role="img" aria-label="${s.name}"></canvas><div class="card-body"><h3>${s.name}</h3><p>${s.text}</p></div>`; root.append(c);
+  const cv = c.querySelector('canvas'), d = 2; cv.width = W * d; cv.height = H * d; const g = cv.getContext('2d'); g.scale(d, d); all.push([g, s]);
+}
+const frame = ms => { for (const [g, s] of all) scene(g, s, ms / 1000); if (!still) requestAnimationFrame(frame) };
+requestAnimationFrame(frame);
+})();
+</script>
