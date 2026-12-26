@@ -52,6 +52,9 @@ Read before changing behaviour:
   are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. “Sharp”
   switches between the full pixel ratio and at most 2. The readout counts from the last button
   on and only while slimes move; “physics max” is the busiest half second.
+- `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. There is no
+  `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
+  `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
 - `tests/`: `loop`, `aim`, `speed`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar),
   `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile); `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.

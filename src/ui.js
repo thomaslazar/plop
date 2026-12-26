@@ -6,7 +6,7 @@ import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 
-const VERSION = '0.1.0';               // of the prototype; raise it with every deployment
+const VERSION = '0.1.1';               // of the prototype; raise it with every deployment
 const SPEED = 600;                     // downward speed of a released slime, units/s
 const WEIGHTS = [30, 25, 20, 15, 10];  // how often levels 0 to 4 drop, in percent
 const FULL = 40;                       // slimes in a filled jar
