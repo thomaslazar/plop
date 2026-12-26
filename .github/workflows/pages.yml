@@ -1,9 +1,8 @@
 name: Test and deploy
 
-# Prototypes of a branch: gh workflow run pages.yml --ref <branch>
 on:
   push:
-    branches: [master]
+    branches: [master, feat/first-version]   # the branch publishes the prototype; drop it after the merge
   pull_request:
   workflow_dispatch:
 

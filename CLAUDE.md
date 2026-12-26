@@ -23,8 +23,8 @@ Read before changing behaviour:
   8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`).
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
-  `master`. A prototype from a branch: raise `VERSION` in `src/ui.js`, push, then
-  `gh workflow run pages.yml --ref <branch>`. The branch has to be allowed in the `github-pages` environment.
+  `master`, and for now also to `feat/first-version`: every push there replaces the live prototype, so raise `VERSION` in
+  `src/ui.js` first. Another branch has to be added there and allowed in the `github-pages` environment.
 - Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Goal: 0.5
   while busy, currently about 0.6. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
 - Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
