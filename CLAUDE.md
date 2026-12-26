@@ -22,6 +22,9 @@ Read before changing behaviour:
   and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
   8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`).
+- Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
+  `master`. A prototype from a branch: raise `VERSION` in `src/ui.js`, push, then
+  `gh workflow run pages.yml --ref <branch>`. The branch has to be allowed in the `github-pages` environment.
 - Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Goal: 0.5
   while busy, currently about 0.6. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
 - Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
@@ -76,4 +79,4 @@ Read before changing behaviour:
 - Visible text only in `lang/`. German follows the rules in `CONTRIBUTING.md`.
 - Rerun `node --test` after changes, and the bot (once it exists) after rule or balance changes.
 - Design decisions go in a spec under `docs/superpowers/specs/`.
-- New site files go into the deploy workflow's copy step and, if needed offline, into `SHELL` in `sw.js` (once they exist).
+- New site files go into the deploy workflow's copy step and, if needed offline, into `SHELL` in `sw.js` (once it exists).

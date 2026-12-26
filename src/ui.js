@@ -6,6 +6,7 @@ import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 
+const VERSION = '0.1.0';               // of the prototype; raise it with every deployment
 const SPEED = 600;                     // downward speed of a released slime, units/s
 const WEIGHTS = [30, 25, 20, 15, 10];  // how often levels 0 to 4 drop, in percent
 const FULL = 40;                       // slimes in a filled jar
@@ -200,7 +201,7 @@ function count(now, moved, stepping, painting) {
     `${Math.round(1000 * shown / (now - shownAt))} fps, slow ${share(100 * slow, '%')}`,
     `physics max ${physics ? physics.toFixed(2) : '–'} ms, ratio ${+view.ratio.toFixed(2)}`,
     `draw ${share(drawing, ' ms')}, ${innerWidth} x ${innerHeight}`,
-    `slimes ${world.bodies.length}${merging ? '' : ', merging off'}`].join('\n');
+    `v${VERSION}, slimes ${world.bodies.length}${merging ? '' : ', merging off'}`].join('\n');
   shown = 0; shownAt = now;
 }
 
