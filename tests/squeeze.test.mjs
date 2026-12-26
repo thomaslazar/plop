@@ -1,8 +1,8 @@
 // A settled pile stays as it is: slimes do not travel through it by squeezing between others.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, createWorld} from '../src/body.js';
-import {random, run, spawn} from './shape.mjs';
+import {JAR} from '../src/body.js';
+import {createWorld, random, run, spawn} from './shape.mjs';
 
 // Counts how often a slime moves through between two others that are less than `least` of its diameter apart.
 function watchGaps(world, least) {

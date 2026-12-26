@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, TOUCH, createWorld, addBody, removeBody, step, outline, centre, contacts, startMerge, spawnY, landingY}
+import {JAR, RADII, TOUCH, addBody, removeBody, step, outline, centre, contacts, startMerge, spawnY, landingY}
   from '../src/body.js';
-import {area, overlap, distance, sharedEdge, SEEDS, run, pile, assertSound} from './shape.mjs';
+import {area, overlap, distance, sharedEdge, createWorld, SEEDS, run, pile, assertSound} from './shape.mjs';
 
 for (const seed of SEEDS) test(`40 slimes come to rest without tangling, seed ${seed}`, () => {
   const {world, events} = pile(seed, {each: w => assertSound(w)});
@@ -39,15 +39,15 @@ test('the same drops give the same pile, bit for bit', () => {
 
 test('landing on a landed slime counts, touching in the air does not', () => {
   const world = createWorld(), low = addBody(world, 4, 150, -100, 0), high = addBody(world, 4, 150, -175, 400);
-  let touched = false;
+  let touched = false, events;
   while (!low.landed) {
-    const events = step(world);
+    events = step(world);
     if (contacts(world).length) touched = true;
     if (!low.landed) assert.deepEqual(events, []);
   }
   assert.ok(touched);
-  const events = run(world, 1);
-  assert.deepEqual(events.map(e => [e.type, e.id]), [['land', high.id]]);
+  events.push(...run(world, 1));
+  assert.deepEqual(events.map(e => [e.type, e.id]), [['land', low.id], ['land', high.id]]);
   assert.ok(high.landed);
 });
 

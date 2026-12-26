@@ -25,8 +25,10 @@ Read before changing behaviour:
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
   `master`, and for now also to `feat/first-version`: every push there replaces the live prototype, so raise `VERSION` in
   `src/ui.js` first. Another branch has to be added there and allowed in the `github-pages` environment.
-- Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Goal: 0.5
-  while busy, currently about 0.6. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
+  Versions are builds, 0.1.x: only the last number goes up. No semver yet.
+- Physics speed: `node tools/bench.mjs [feel]` prints ms per step for a jar of 40 slimes, settled and busy. Limit: 0.8
+  while busy, currently about 0.6, with the clinging feels 0.7. A settled jar costs next to nothing, because `step`
+  skips it once every slime sleeps.
 - Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
   running; prints console errors. `--eval JS` and `--run file.mjs` (touches, several pictures) are described at the top
   of the file. In the page, `import('/src/ui.js')` gives the live `world`. Headless Chromium draws without a graphics
@@ -41,6 +43,11 @@ Read before changing behaviour:
     (`wide`, `lean`) and lets it swing back. A slime sleeps only once that has died down.
   - `DENT` limits how far two slimes press into each other. It is what keeps slimes from squeezing through the pile;
     making the skins stiffer does not.
+  - Four feels to compare, until the owner picks one: `createWorld(feel)` with `now` (the default), `softer`, `sticky` or
+    `both`; their numbers are in `FEELS`. `softer` lies flatter, but a slime that moves is held off its neighbours as if
+    it were round (`ease`), or it would slip through the pile. `sticky` clings (`cling`): touching skins lose part of
+    their sliding, and parted ones draw at each other for 0.3 s with less than the weight of the lighter one, so nothing
+    can hang in mid-air. `threads(world)` lists these pairs for drawing.
 - `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
   - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
     null for the plop). Ids later in the same list may be gone by then.
@@ -49,14 +56,17 @@ Read before changing behaviour:
 - `src/loop.js`: how many physics steps a frame runs (`stepsDue`). `src/aim.js`: touches to aiming and drops (`aim`).
   `src/speed.js`: what the speed readout counts. All pure.
 - `index.html`, `style.css`, `src/ui.js`: the feel test, one plain jar with a speed readout. Its English developer texts
-  are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. “Sharp”
-  switches between the full pixel ratio and at most 2. The readout counts from the last button
+  are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. “Feel”
+  goes to the next feel, starts a new round and is remembered in `plop-feel`. The readout counts from the last button
   on and only while slimes move; “physics max” is the busiest half second.
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. There is no
   `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
 - `tests/`: `loop`, `aim`, `speed`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar),
-  `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile); `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
+  `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile), `sleep` (finished games come to
+  rest), `feels` (what sets the four feels apart). `softer`, `sticky`, `both` and their `-games` files run the safety
+  tests of the other files again with that feel and one seed (`runWith` in `shape.mjs`, which holds the shared helpers);
+  such tests take `createWorld` from `shape.mjs`. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).

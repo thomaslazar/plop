@@ -1,6 +1,14 @@
 // Helpers for the physics tests: measures of an outline, given as flat x, y, and worlds full of slimes.
 import assert from 'node:assert/strict';
-import {JAR, RADII, STEP, createWorld, addBody, step, outline, contacts, spawnY} from '../src/body.js';
+import {describe} from 'node:test';
+import * as body from '../src/body.js';
+import {JAR, RADII, STEP, addBody, step, outline, contacts, spawnY} from '../src/body.js';
+
+// The feel that createWorld makes worlds of. Files like sticky.test.mjs run the tests of other files with their own.
+export let feel = 'now';
+export const createWorld = () => body.createWorld(feel);
+// Slimes at rest are not wider than this, times their height.
+export let widest = 1.3;
 
 export function box(p) {
   let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
@@ -131,7 +139,14 @@ export function distance(x, y, q) {
 }
 
 export const seconds = s => Math.round(s / STEP);
-export const SEEDS = [1, 2, 3, 4, 5, 6];
+export let SEEDS = [1, 2, 3, 4, 5, 6];
+// Runs test files with another feel and, to save time, fewer seeds.
+export function runWith(name, ...files) {
+  feel = name;
+  SEEDS = [1];
+  if (name !== 'sticky') widest = 1.8;
+  describe(name, async () => { for (const file of files) await import(`./${file}.test.mjs`); });
+}
 
 export function run(world, s, each = () => {}) {
   const events = [];

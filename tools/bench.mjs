@@ -1,14 +1,14 @@
-// Physics speed: milliseconds per step for a full jar, settled and busy. Run: node tools/bench.mjs
+// Physics speed: milliseconds per step for a full jar, settled and busy. Run: node tools/bench.mjs [feel]
 import {JAR, STEP, createWorld, addBody, removeBody, step, spawnY, contacts} from '../src/body.js';
 
-const COUNT = 40;
+const COUNT = 40, feel = process.argv[2];  // see FEELS in src/body.js
 // A fixed, evenly mixed row of sizes (levels 0 to 5) and places instead of random ones.
 const drop = (world, i) => {
   const level = i * 7 % 6, x = i * 0.618 % 1 * JAR.w;
   addBody(world, level, x, spawnY(world, level, x), 600);
 };
 function fill() {
-  const world = createWorld();
+  const world = createWorld(feel);
   for (let i = 0; i < COUNT; i++) { drop(world, i); for (let k = 0; k < 12; k++) step(world); }
   return world;
 }

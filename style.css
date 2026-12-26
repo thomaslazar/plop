@@ -6,7 +6,7 @@ body{position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;display:f
   background:#FBF3E4;color:#4A3B52;font:16px system-ui,sans-serif;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 header{flex:none;height:56px;display:flex;align-items:center;gap:6px;padding:4px 8px}
-button{min-width:44px;min-height:44px;padding:0 8px;white-space:nowrap;border:0;border-radius:12px;background:#4A3B52;color:#FFF;font:14px system-ui,sans-serif;touch-action:none}
+button{flex:none;min-width:44px;min-height:44px;padding:0 8px;white-space:nowrap;border:0;border-radius:12px;background:#4A3B52;color:#FFF;font:14px system-ui,sans-serif;touch-action:none}
 button:active{opacity:.7}
-#readout{margin:0 0 0 auto;font:10px/12px ui-monospace,monospace;text-align:right}
+#readout{margin:0 0 0 auto;font:10px/11px ui-monospace,monospace;text-align:right}
 #jar{display:block;flex:1;min-height:0;width:100%;touch-action:none}

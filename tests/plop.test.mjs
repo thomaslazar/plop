@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, createWorld, outline, contacts, startMerge} from '../src/body.js';
-import {area, depth, random, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
+import {JAR, outline, contacts, startMerge} from '../src/body.js';
+import {feel, area, depth, random, createWorld, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
 
 for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`, () => {
   const {world, a, b} = buried(seed, 8, 10), plops = [];
@@ -19,15 +19,19 @@ for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`
   assert.equal(world.bodies.length, 10);
 });
 
-// Seed, smallest and largest level, drops, most slimes at once. The last two once threw a neighbour of a merge.
-const ROUNDS = [...SEEDS.map(seed => [seed, 0, 4, 100, Infinity]), [36, 3, 7, 80, 30], [43, 0, 4, 80, 30]];
+// Seed, smallest and largest level, drops, most slimes at once. The two special ones once threw a neighbour of a merge;
+// with the other feels they mean nothing, so those get a short round with big slimes instead, in which
+// fewer find a match.
+const SPECIAL = feel === 'now' ? [[36, 3, 7, 80, 30], [43, 0, 4, 80, 30]] : [[36, 3, 7, 40, Infinity]];
+const ENOUGH = feel === 'now' ? 0.6 : 0.3;
+const ROUNDS = [...SEEDS.map(seed => [seed, 0, 4, 100, Infinity]), ...SPECIAL];
 for (const [seed, low, high, drops, most] of ROUNDS) {
   test(`merging everything that can merge stays sound, levels ${low} to ${high}, seed ${seed}`, () => {
     const world = createWorld(), next = random(seed);
     let merges = 0, before = [];
     const note = () => { before = world.bodies.filter(b => b.landed && !b.merge).map(b => ({b, vx: b.vx, vy: b.vy})); };
     // How many merge is chance: a round with few goes on a little longer, so that every seed checks enough of them.
-    for (let i = 0; i < drops || merges <= 0.6 * drops && i < 1.2 * drops; i++) {
+    for (let i = 0; i < drops || merges <= ENOUGH * drops && i < 1.2 * drops; i++) {
       if (world.bodies.length < most) spawn(world, low + Math.floor(next() * (high - low + 1)), next() * JAR.w);
       note();
       run(world, 0.2, () => {
@@ -50,6 +54,6 @@ for (const [seed, low, high, drops, most] of ROUNDS) {
         note();
       });
     }
-    assert.ok(merges > 0.6 * drops, `${merges} merges`);
+    assert.ok(merges > ENOUGH * drops, `${merges} merges`);
   });
 }

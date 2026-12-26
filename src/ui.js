@@ -1,12 +1,12 @@
 // The feel test: one plain jar with dropping, merging and a speed readout. No score, no losing, no saving yet.
 
-import {JAR, RADII, STEP, createWorld, addBody, step, outline, contacts, startMerge, spawnY, landingY, startX}
-  from './body.js';
+import {JAR, RADII, STEP, FEELS, createWorld, addBody, step, outline, contacts, threads, startMerge, spawnY, landingY,
+  startX} from './body.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 
-const VERSION = '0.1.1';               // of the prototype; raise it with every deployment
+const VERSION = '0.1.2';               // of the prototype; raise it with every deployment
 const SPEED = 600;                     // downward speed of a released slime, units/s
 const WEIGHTS = [30, 25, 20, 15, 10];  // how often levels 0 to 4 drop, in percent
 const FULL = 40;                       // slimes in a filled jar
@@ -38,7 +38,11 @@ function pick(next) {
   return level;
 }
 
-export let world = createWorld();  // exported for checks with tools/shot.mjs
+// Storage may be blocked.
+let feel = 'now';
+try { feel = localStorage.getItem('plop-feel') ?? feel; } catch {}
+if (!Object.hasOwn(FEELS, feel)) feel = 'now';
+export let world = createWorld(feel);  // exported for checks with tools/shot.mjs
 const hand = {level: pick(draw), x: JAR.w / 2};
 let droplets = [], merging = true, filling = false, wait = 0;
 
@@ -73,10 +77,10 @@ const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + t * (b[i] - v)))}
 const DARK = COLOURS.map(c => c.map((v, i) => v + 0.45 * ([40, 20, 60][i] - v)));  // the outlines
 const FILL = COLOURS.map(c => mix(c, c, 0)), EDGE = DARK.map(c => mix(c, c, 0));
 const view = {scale: 1, x: 0, y: 0, ratio: 1};  // CSS pixels per jar unit, and where the rim starts
-let most = Infinity, wide = 0;  // highest pixel ratio, and the last width of the canvas
+let wide = 0;  // the last width of the canvas
 
 function fit() {
-  const {width: w, height: h} = canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio, most);
+  const {width: w, height: h} = canvas.getBoundingClientRect(), ratio = devicePixelRatio;
   if (w !== wide) letGo();  // the finger is over another place now
   wide = w;
   canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
@@ -94,6 +98,7 @@ function paint() {
   g.lineCap = g.lineJoin = 'round';
   jar();
   g.lineWidth = 2;
+  for (const t of threads(world)) thread(t);
   for (const b of world.bodies) {
     skin(outline(b));
     colour(b);
@@ -127,6 +132,30 @@ function skin(p) {
     g.quadraticCurveTo(x, y, (x + p[j]) / 2, (y + p[j + 1]) / 2);
   }
   g.closePath();
+}
+
+// A gooey neck between two slimes that have just parted, thinner the weaker it is. Its ends are hidden behind them.
+function thread({a, b, ax, ay, bx, by, strength}) {
+  const p = world.bodies.find(o => o.id === a), q = world.bodies.find(o => o.id === b);
+  const wide = 0.25 * Math.min(p.r, q.r);  // half the width at the ends
+  // The two corners inside a slime, on both sides of the way from its centre to the place on its skin.
+  const root = (o, x, y) => {
+    const d = Math.hypot(x - o.x, y - o.y) || 1, c = wide * (x - o.x) / d, s = wide * (y - o.y) / d;
+    return [x - c - s, y - s + c, x - c + s, y - s - c];
+  };
+  const [x1, y1, x2, y2] = root(p, ax, ay), [x3, y3, x4, y4] = root(q, bx, by), mx = (ax + bx) / 2, my = (ay + by) / 2;
+  const half = wide * strength * strength, d = Math.hypot(bx - ax, by - ay) || 1;
+  const nx = -(by - ay) / d * half, ny = (bx - ax) / d * half;
+  const paint = g.createLinearGradient(ax, ay, bx, by);
+  paint.addColorStop(0, FILL[p.level]); paint.addColorStop(1, FILL[q.level]);
+  g.beginPath();
+  g.moveTo(x1, y1);
+  g.quadraticCurveTo(mx + nx, my + ny, x4, y4);
+  g.lineTo(x3, y3);
+  g.quadraticCurveTo(mx - nx, my - ny, x2, y2);
+  g.closePath();
+  g.fillStyle = paint; g.strokeStyle = EDGE[p.level];
+  g.fill(); g.stroke();
 }
 
 // A merging slime changes from the old colour to the new one; two of the biggest keep theirs.
@@ -199,9 +228,10 @@ function count(now, moved, stepping, painting) {
   const share = (sum, unit) => (frames ? (sum / frames).toFixed(2) : '–') + unit;
   $('readout').textContent = [
     `${Math.round(1000 * shown / (now - shownAt))} fps, slow ${share(100 * slow, '%')}`,
-    `physics max ${physics ? physics.toFixed(2) : '–'} ms, ratio ${+view.ratio.toFixed(2)}`,
-    `draw ${share(drawing, ' ms')}, ${innerWidth} x ${innerHeight}`,
-    `v${VERSION}, slimes ${world.bodies.length}${merging ? '' : ', merging off'}`].join('\n');
+    `physics max ${physics ? physics.toFixed(2) : '–'} ms`,
+    `draw ${share(drawing, ' ms')}, ratio ${+view.ratio.toFixed(2)}`,
+    `${world.bodies.length} slimes${merging ? '' : ', merging off'}`,
+    `v${VERSION}, ${innerWidth} x ${innerHeight}`].join('\n');
   shown = 0; shownAt = now;
 }
 
@@ -223,13 +253,21 @@ for (const [name, type] of Object.entries(TOUCHES)) canvas.addEventListener(name
 });
 const letGo = () => aim(hand, {type: 'cancel', id: hand.finger});
 
-$('reset').addEventListener('click', () => {
-  world = createWorld();
+function newRound() {
+  world = createWorld(feel);
   droplets = []; merging = true; filling = false;
   letGo(); restart();
-});
+}
+$('reset').addEventListener('click', newRound);
 $('fill').addEventListener('click', () => { merging = false; filling = true; wait = 0; restart(); });
-$('sharp').addEventListener('click', () => { most = most === 2 ? Infinity : 2; fit(); restart(); });
+const showFeel = () => { $('feel').textContent = `Feel: ${feel}`; };
+$('feel').addEventListener('click', () => {
+  const names = Object.keys(FEELS);
+  feel = names[(names.indexOf(feel) + 1) % names.length];
+  try { localStorage.setItem('plop-feel', feel); } catch {}
+  showFeel(); newRound();
+});
+showFeel();
 
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());

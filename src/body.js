@@ -11,8 +11,25 @@ export const STEP = 1 / 120;
 
 const GRAVITY = 2900;   // units/s², a fall from the rim to the floor takes half a second
 const ITERATIONS = 4;
-const SHAPE = 11;       // pull to the rest shape, in multiples of GRAVITY / (radius + SMALL): lower is softer
-const SMALL = 8;        // makes the small sizes softer; 0 lets all sizes sag alike
+// The feels to choose from, see createWorld.
+// shape: pull to the rest shape, in multiples of GRAVITY / (radius + small): lower is softer
+// small: makes the small sizes softer; 0 lets all sizes sag alike, below 0 the big ones sag more
+// sag: how wide the rest shape gets on the floor, share of the radius; small ones get less of it
+// pile: the same on other slimes, once a slime lies still
+// glue: how much of the sliding and parting of touching skins is lost per step. Never all, so nothing hangs for good
+// pull: how strongly parting slimes hold on to each other, as a share of the weight of the lighter one: below 1, or one
+//   could hang from another
+// stretch: how strongly their skins are drawn out towards each other, in multiples of GRAVITY; moves neither slime
+// glass: share of the sliding along walls and floor that is lost per iteration
+const NOW = {shape: 11, small: 8, sag: 0, pile: 0, glue: 0, pull: 0, stretch: 0, glass: 0};
+const SOFTER = {shape: 3, small: -3, sag: 0.1, pile: 0.08};
+const STICKY = {glue: 0.4, pull: 0.6, stretch: 10, glass: 0.004};
+export const FEELS = {now: NOW, softer: {...NOW, ...SOFTER}, sticky: {...NOW, ...STICKY},
+  both: {...NOW, ...SOFTER, ...STICKY}};
+const NEAR = 2;         // skins closer than this cling to each other
+const IDLE = 30;        // two slimes that have stayed in place for this many steps do not draw at each other
+const LETGO = 0.3;      // seconds that a thread between two parted slimes lasts at most
+const LONGEST = 1.6;    // and its greatest length, share of the smaller radius
 const GRIP = 34;        // the pull while merging, in multiples of GRAVITY / radius: firm, or neighbours flatten a half
 const WOBBLE = 0.6;     // damping ratio of the quick wobble of the skin: lower buzzes longer
 // The slow swing between wide and tall: every hit stretches the rest shape, which then swings back to round.
@@ -32,6 +49,13 @@ const SMOOTH = 0.4;     // evens out dents between neighbouring points
 // between others. The stretch of the swing is taken into account.
 const DENT = 0.16;
 const PRESS = 0.5;      // how firmly they are held at that, per iteration
+// Lying flat brings slimes closer above each other. A moving one is kept as far away as a round one, or it would slip
+// through between them.
+const SLIGHT = 20;      // radius of a slime that gets half of `sag` or `pile`
+const SLOW = 15;        // a slime slower than this lies still, units/s
+const BRISK = 25;       // and one faster than this moves; in between nothing changes, or a pile would never settle
+const EASE = 1;         // seconds until one that lies still has sunk in
+const STIR = 0.1;       // seconds until one that moves is held off again
 const PUSH = 0.4;       // but none is moved further than this by it, units per iteration, plus its own speed
 const SETTLE = 40;      // steps after a merge until this holds fully
 const HEAVY = 0.5;      // each point weighs radius ** HEAVY: at 0 small slimes shove big ones around
@@ -58,13 +82,16 @@ const REACH = 4;        // how far around a slime to look for points of others, 
 // The grid that finds points close to each other; everything above HEAD over the rim is in its top row.
 const CELL = 32, HEAD = 64, COLS = Math.ceil(JAR.w / CELL) + 1, ROWS = Math.ceil((JAR.h + HEAD) / CELL) + 1;
 
-export function createWorld() {
-  return {bodies: [], nextId: 1, quiet: 0};  // quiet: steps in a row in which all slimes slept
+// feel is one of the names in FEELS and stays the same for the whole round.
+export function createWorld(feel = 'now') {
+  // quiet: steps in a row in which all slimes slept. ties: pairs that cling to each other, see cling.
+  return {bodies: [], nextId: 1, quiet: 0, feel: FEELS[feel], ties: []};
 }
 
 export function addBody(world, level, x, y, vy) {
-  const body = {id: world.nextId++, level, vx: 0, vy, landed: false, grounded: false, floored: false, merge: null,
-    turnX: 1, turnY: 0, fromX: x, fromY: y, nudged: false, asleep: false, l: 0, t: 0, rt: 0, bt: 0};
+  const body = {id: world.nextId++, feel: world.feel, level, vx: 0, vy, landed: false, grounded: false, floored: false,
+    merge: null, turnX: 1, turnY: 0, at: 0, tied: 0, fromX: x, fromY: y, nudged: false, asleep: false,
+    l: 0, t: 0, rt: 0, bt: 0};
   setSize(body, level);
   x = startX(level, x);
   setSkin(body, body.rest.map((v, i) => v + (i % 2 ? y : x)), body.rest.map((_, i) => i % 2 ? vy : 0));
@@ -109,6 +136,8 @@ export function setSkin(b, p, v) {
   b.firm = 0;                           // how far DENT holds, 0 to 1
   b.wide = b.lean = 0;                  // stretch along x (negative: along y) and along the falling diagonal
   b.wideWay = b.leanWay = 0;            // their speeds
+  b.flat = 0;                           // the `wide` it swings round
+  b.ease = 0;                           // how far it has sunk in, 0 to 1
   b.calm = 0;                           // steps since then
   b.pressed = new Uint8Array(b.n);      // which points push against another slime
   findCentre(b);
@@ -151,7 +180,8 @@ export function step(world) {
     finish(b);
     if (b.merge) moveCentres(b);
   }
-  world.quiet = bodies.every(b => b.asleep) ? world.quiet + 1 : 0;
+  if (world.feel.glue) cling(world);
+  world.quiet = !world.ties.some(tie => tie.apart) && bodies.every(b => b.asleep) ? world.quiet + 1 : 0;
   for (const b of bodies) if (b.merge && b.merge.step === b.merge.steps) endMerge(world, b, events);
   return events;
 }
@@ -184,7 +214,7 @@ function predict(b) {
     s += rest[i] * y - rest[i + 1] * x;
   }
   const l = Math.sqrt(c * c + s * s) || 1, even = SMOOTH / STEP;
-  const pull = (b.merge ? GRIP / b.r : SHAPE / (b.r + SMALL)) * GRAVITY * STEP;
+  const pull = (b.merge ? GRIP / b.r : b.feel.shape / (b.r + b.feel.small)) * GRAVITY * STEP;
   c /= l; s /= l;
   b.give = PUSH + Math.sqrt(b.vx * b.vx + b.vy * b.vy) * STEP / ITERATIONS;
   if (!b.merge) b.firm = Math.min(1, b.firm + 1 / SETTLE);
@@ -488,9 +518,11 @@ function holdCores(bodies) {
   for (let k = 0; k < closes; k += 2) {
     const a = bodies[close[k]], b = bodies[close[k + 1]];
     const core = a.core + b.core, dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
-    // Their radii in this direction, with the stretch of the swing.
+    // Their radii in this direction, with the stretch of the swing, but without lying flat until they have sunk in.
     const c = (dx * dx - dy * dy) / d, s = 2 * dx * dy / d;
-    const near = a.r * (1 + a.wide * c + a.lean * s) + b.r * (1 + b.wide * c + b.lean * s) - DENT * Math.min(a.r, b.r);
+    const up = Math.min(0, c), high = a.flat * (1 - a.ease) * up, low = b.flat * (1 - b.ease) * up;
+    const near = a.r * (1 + a.wide * c + a.lean * s - high) + b.r * (1 + b.wide * c + b.lean * s - low)
+      - DENT * Math.min(a.r, b.r);
     const r = a.merge || b.merge ? core : core + a.firm * b.firm * Math.max(0, near - core);
     if (d >= r * r || d === 0) continue;
     if (a.merge) b.nudged = true;
@@ -500,6 +532,116 @@ function holdCores(bodies) {
     shift(a, dx * push * wa, dy * push * wa);
     shift(b, -dx * push * wb, -dy * push * wb);
   }
+}
+
+// Clinging, once per step after the contacts. Skins that touch lose part of their sliding and parting. A tie for every
+// touching pair remembers the points in the middle of the contact; once the two have parted it draws these towards each
+// other, until it is too old or too long. Merging slimes do not cling.
+let table = new Int32Array(1024);  // for two places in bodies, the higher first: the number of their tie, from 1
+function cling(world) {
+  const {bodies, ties, feel} = world, n = bodies.length;
+  if (n * n > table.length) table = new Int32Array(2 * n * n);
+  table.fill(0, 0, n * n);
+  for (let k = 0; k < n; k++) { bodies[k].at = k; bodies[k].tied = 0; }
+  let kept = 0;
+  for (const tie of ties) {
+    const {a, b} = tie;
+    if (bodies[a.at] !== a || bodies[b.at] !== b || a.merge || b.merge) continue;
+    tie.count = tie.x = tie.y = 0;
+    ties[kept++] = tie;
+    table[Math.max(a.at, b.at) * n + Math.min(a.at, b.at)] = kept;
+  }
+  ties.length = kept;
+  for (let k = 0; k < nears; k += 4) {
+    const a = bodies[near[k]], b = bodies[near[k + 2]];
+    if (a.merge || b.merge || a.asleep && b.asleep) continue;
+    glue(a, near[k + 1], b, near[k + 3], ties, Math.max(a.at, b.at) * n + Math.min(a.at, b.at), feel.glue);
+  }
+  for (const tie of ties) {
+    const {a, b} = tie;
+    // Two sleeping slimes have not moved, so they still touch.
+    if (tie.count) {
+      tie.i = nearest(a, tie.x / tie.count, tie.y / tie.count);
+      tie.j = nearest(b, tie.x / tie.count, tie.y / tie.count);
+      tie.apart = 0;
+    } else if (tie.apart || !(a.asleep && b.asleep)) { tie.apart += STEP; a.tied++; b.tied++; }
+  }
+  kept = 0;
+  for (const tie of ties) if (!tie.apart || draw(tie, feel)) ties[kept++] = tie;
+  ties.length = kept;
+}
+
+// Takes `share` of the sliding and parting off point i of a and the edge g of b, if they are close.
+function glue(a, i, b, g, ties, pair, share) {
+  const q = b.p, h = g + 2 < 2 * b.n ? g + 2 : 0, x = a.p[i], y = a.p[i + 1];
+  const ex = q[h] - q[g], ey = q[h + 1] - q[g + 1], long = ex * ex + ey * ey || 1;
+  let t = ((x - q[g]) * ex + (y - q[g + 1]) * ey) / long;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const dx = x - q[g] - t * ex, dy = y - q[g + 1] - t * ey;
+  if (dx * dx + dy * dy > NEAR * NEAR) return;
+  if (!table[pair]) table[pair] = ties.push({a, b, i: 0, j: 0, x: 0, y: 0, count: 0, apart: 0, strength: 1});
+  const tie = ties[table[pair] - 1], v = a.v, w = b.v, s = 1 - t;
+  tie.count++; tie.x += x; tie.y += y;
+  let vx = v[i] - s * w[g] - t * w[h], vy = v[i + 1] - s * w[g + 1] - t * w[h + 1];
+  // Coming closer is left alone, and so are skins that still press into each other. ey, -ex points out of the edge.
+  const away = vx * ey - vy * ex;
+  if (away < 0 || dx * ey - dy * ex < 0) { vx -= away * ey / long; vy += away * ex / long; }
+  const wa = a.light, wb = b.light, k = share / (wa + wb * (s * s + t * t));
+  push(a, i, -k * wa * vx, -k * wa * vy);
+  push(b, g, k * wb * s * vx, k * wb * s * vy);
+  push(b, h, k * wb * t * vx, k * wb * t * vy);
+}
+
+// Changes the speed of one point, and that of the whole slime with it.
+function push(b, i, x, y) {
+  b.v[i] += x; b.v[i + 1] += y;
+  b.vx += x / b.n; b.vy += y / b.n;
+}
+
+function nearest(b, x, y) {
+  let best = Infinity, i = 0;
+  for (let k = 0; k < 2 * b.n; k += 2) {
+    const d = (b.p[k] - x) * (b.p[k] - x) + (b.p[k + 1] - y) * (b.p[k + 1] - y);
+    if (d < best) { best = d; i = k; }
+  }
+  return i;
+}
+
+// Draws the two ends of a tie together. Returns false once it lets go. All ties of a slime share its weight.
+function draw(tie, feel) {
+  const {a, b, i, j} = tie, x = b.p[j] - a.p[i], y = b.p[j + 1] - a.p[i + 1], d = Math.sqrt(x * x + y * y);
+  tie.strength = (1 - tie.apart / LETGO) * (1 - d / (LONGEST * Math.min(a.r, b.r)));
+  // Else ties would keep a resting pile awake.
+  if (a.asleep && b.asleep || Math.min(a.held, b.held) > IDLE) return false;
+  // Something else at one of the ends has come between the two.
+  if (tie.strength <= 0 || a.pressed[i >> 1] || b.pressed[j >> 1]) return false;
+  if (!d) return true;
+  const small = a.light / a.n > b.light / b.n ? a : b;
+  const unit = tie.strength * GRAVITY * STEP / d;
+  const force = feel.pull * unit * small.n / small.light / Math.max(a.tied, b.tied);
+  tug(a, i, x, y, force * a.light, feel.stretch * unit);
+  tug(b, j, -x, -y, force * b.light, feel.stretch * unit);
+  return true;
+}
+
+// Pulls a slime along x, y by its point i: `force` moves it as a whole, `stretch` only draws out the skin there.
+function tug(b, i, x, y, force, stretch) {
+  const {v, n} = b, m = 2 * n, f = force + stretch;
+  // Half of it at the point itself, a quarter at those beside it.
+  for (let k = -2; k <= 2; k += 2) {
+    const j = (i + k + m) % m, part = k ? f / 4 : f / 2;
+    v[j] += part * x; v[j + 1] += part * y;
+  }
+  for (let k = 0; k < m; k += 2) { v[k] -= stretch / n * x; v[k + 1] -= stretch / n * y; }
+  b.vx += force / n * x; b.vy += force / n * y;
+}
+
+// The gooey threads between slimes that have just parted, for drawing: the ids of the two, a place on the skin of each
+// (ax, ay and bx, by) and the strength from 1 down to 0.
+export function threads(world) {
+  return world.ties.filter(({a, b, apart}) => apart && world.bodies.includes(a) && world.bodies.includes(b))
+    .map(({a, b, i, j, strength}) => (
+      {a: a.id, b: b.id, ax: a.p[i], ay: a.p[i + 1], bx: b.p[j], by: b.p[j + 1], strength}));
 }
 
 // Pairs of ids of touching slimes of any level, the closest pair (for its size) first. Merging ones are left out.
@@ -581,7 +723,7 @@ function holdInJar(b, events) {
 // Friction: takes back some of the movement of point i along the surface with normal nx, ny.
 function rub(b, i, nx, ny, depth) {
   const {p, prev} = b, t = (p[i + 1] - prev[i + 1]) * nx - (p[i] - prev[i]) * ny;
-  const back = Math.min(Math.max(t, -FRICTION * depth), FRICTION * depth);
+  const most = FRICTION * depth + b.feel.glass * Math.abs(t), back = Math.min(Math.max(t, -most), most);
   p[i] += ny * back;
   p[i + 1] -= nx * back;
 }
@@ -590,10 +732,11 @@ function rub(b, i, nx, ny, depth) {
 // Returns whether the swing has died down.
 function swing(b, dx, dy) {
   const hit = Math.sqrt(dx * dx + dy * dy), beat = 2 * Math.PI / (SWING + SLOWER * b.r);
-  const crowded = b.pressed.includes(1);
+  const crowded = b.pressed.includes(1), {sag, pile} = b.feel;
+  const flat = b.flat = b.grounded ? (b.floored ? sag : pile) * b.r / (b.r + SLIGHT) : 0;
   if (!b.asleep) {
     const tire = 1 - 2 * (crowded ? CROWDED : TIRE) * STEP;
-    b.wideWay = (b.wideWay - beat * beat * b.wide * STEP) * tire;
+    b.wideWay = (b.wideWay - beat * beat * (b.wide - flat) * STEP) * tire;
     b.leanWay = (b.leanWay - beat * beat * b.lean * STEP) * tire;
     b.wide += b.wideWay * STEP; b.lean += b.leanWay * STEP;
   }
@@ -601,8 +744,8 @@ function swing(b, dx, dy) {
     const k = SPLASH * (hit - MILD) / hit / hit;
     b.wide += k * (dy * dy - dx * dx); b.lean -= k * 2 * dx * dy;
   }
-  const size = Math.sqrt(b.wide * b.wide + b.lean * b.lean);
-  if (size > MOST) { b.wide *= MOST / size; b.lean *= MOST / size; }
+  const off = b.wide - flat, size = Math.sqrt(off * off + b.lean * b.lean);
+  if (size > MOST) { b.wide = flat + off * (MOST / size); b.lean *= MOST / size; }
   return size + Math.sqrt(b.wideWay * b.wideWay + b.leanWay * b.leanWay) / beat < EASED;
 }
 
@@ -628,7 +771,11 @@ function finish(b) {
   if (Math.hypot(b.x - b.holdX, b.y - b.holdY) < DRIFT) b.held++;
   else { b.held = 0; b.holdX = b.x; b.holdY = b.y; }
   let calm = (b.calm >= CALM || b.held >= HELD) && fastest < JOLT * JOLT && vx * vx + vy * vy < STILL * STILL * n * n;
-  const eased = b.merge || swing(b, vx / n - b.vx, vy / n - b.vy);
+  // While it moves it is held off its neighbours, see SLOW.
+  const pace = b.grounded ? Math.sqrt(vx * vx + vy * vy) / n : Infinity;
+  if (pace < SLOW) b.ease = Math.min(1, b.ease + STEP / EASE);
+  else if (pace > BRISK) b.ease = Math.max(0, b.ease - STEP / STIR);
+  const eased = b.merge || swing(b, vx / n - b.vx, vy / n - b.vy) && (b.ease === 1 || b.held >= HELD || !b.feel.pile);
   if (b.grounded && !b.merge && eased && (calm || fastest < STILL * STILL)) {
     p.set(prev);
     v.fill(0);
@@ -652,7 +799,7 @@ function finish(b) {
   const glide = Math.exp(-(b.floored ? DRAG : ROLL) * STEP) - BRAKE * STEP / (Math.abs(vx) + 1e-9);
   const roll = b.grounded ? Math.max(0, glide) : 1;
   const bounce = b.grounded ? Math.exp(-BOUNCE * STEP) : 1;
-  const keep = Math.exp(-2 * WOBBLE * Math.sqrt(SHAPE * GRAVITY / (b.r + SMALL)) * STEP);
+  const keep = Math.exp(-2 * WOBBLE * Math.sqrt(b.feel.shape * GRAVITY / (b.r + b.feel.small)) * STEP);
   for (let i = 0; i < 2 * n; i += 2) {
     const tx = -spin * (p[i + 1] - b.y), ty = spin * (p[i] - b.x);
     const k = pressed[i >> 1] ? keep * SOFT : keep;
