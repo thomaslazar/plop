@@ -1,8 +1,8 @@
 // The feel the owner asked for after playing on a phone: slimes glide, shove, swing slowly and keep out of narrow gaps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, STEP, createWorld, addBody, step, outline} from '../src/body.js';
-import {box, seconds, run, spawn, pile} from './shape.mjs';
+import {JAR, RADII, STEP, createWorld, addBody, removeBody, step, outline, contacts, startMerge} from '../src/body.js';
+import {box, random, seconds, run, spawn, get, pile} from './shape.mjs';
 
 for (const level of [0, 1, 2, 3, 4]) test(`level ${level} dropped at the wall glides far and stops softly`, () => {
   const world = createWorld(), b = spawn(world, level, 0);
@@ -97,4 +97,23 @@ test('slimes at rest in a full jar keep a sturdy shape', () => {
   const tenth = shares[Math.floor(shares.length / 10)];
   assert.ok(shares[0] > 0.6, `narrowest ${shares[0]}`);
   assert.ok(tenth > 0.8, `a tenth under ${tenth}`);
+});
+
+// In these games the pile once kept turning the skin of a slime round for ever, while its centre stood still.
+const TURNING = [[511, 0.4], [531, 0.25], [618, 0.25]];  // seed and seconds between two drops
+for (const [seed, gap] of TURNING) test(`a finished pile falls asleep, seed ${seed}`, () => {
+  const world = createWorld(), next = random(seed);
+  const merge = () => {
+    for (const [a, b] of contacts(world)) {
+      const level = get(world, a)?.level;
+      if (level === get(world, b)?.level) startMerge(world, a, b, level < 8 ? level + 1 : null);
+    }
+  };
+  for (let i = 0; i < 100; i++) {
+    if (world.bodies.length >= 34) removeBody(world, world.bodies[0].id);
+    spawn(world, Math.floor(next() * 5), next() * JAR.w);
+    run(world, gap, merge);
+  }
+  run(world, 8, merge);  // chains may go on for some seconds
+  assert.deepEqual(world.bodies.filter(b => !b.asleep).map(b => b.id), []);
 });

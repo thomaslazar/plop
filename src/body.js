@@ -43,6 +43,7 @@ const BOUNCE = 2.5;     // slows bouncing on the floor, per second
 const STILL = 10;       // a slime with no point faster than this stays put, units/s
 const DRIFT = 0.8;      // a slime that stays within this distance for CALM steps falls asleep
 const CALM = 30;
+const HELD = 120;       // or once its centre has for this many steps: the pile may slowly turn the skin round it
 const JOLT = 100;       // a push that moves a point faster than this wakes it, units/s
 const SOFT = .25;      // wobble left per step where a skin presses against another
 const SLIDE = .8;      // friction between slimes
@@ -104,6 +105,7 @@ export function setSkin(b, p, v) {
   b.prev = p.slice();                   // points before the step
   b.v = v;
   b.spot = p.slice();                   // where it was last seen moving
+  b.held = b.holdX = b.holdY = 0;       // steps in which the centre has stayed near holdX, holdY
   b.firm = 0;                           // how far DENT holds, 0 to 1
   b.wide = b.lean = 0;                  // stretch along x (negative: along y) and along the falling diagonal
   b.wideWay = b.leanWay = 0;            // their speeds
@@ -623,7 +625,9 @@ function finish(b) {
     fastest = Math.max(fastest, v[i] * v[i] + v[i + 1] * v[i + 1]);
   }
   // Asleep: once it has hardly moved for a while, only a real push wakes it, not the trembling of a single point.
-  let calm = b.calm >= CALM && fastest < JOLT * JOLT && vx * vx + vy * vy < STILL * STILL * n * n;
+  if (Math.hypot(b.x - b.holdX, b.y - b.holdY) < DRIFT) b.held++;
+  else { b.held = 0; b.holdX = b.x; b.holdY = b.y; }
+  let calm = (b.calm >= CALM || b.held >= HELD) && fastest < JOLT * JOLT && vx * vx + vy * vy < STILL * STILL * n * n;
   const eased = b.merge || swing(b, vx / n - b.vx, vy / n - b.vy);
   if (b.grounded && !b.merge && eased && (calm || fastest < STILL * STILL)) {
     p.set(prev);
