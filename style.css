@@ -1,9 +1,11 @@
 *{box-sizing:border-box}
 html,body{margin:0;overflow:hidden;overscroll-behavior:none}
+html{height:100%}  /* it shows the background of the body, stretched to its own height */
 /* fixed: Safari would otherwise let the page bounce */
 body{position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;display:flex;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background:#FBF3E4;color:#4A3B52;font:16px system-ui,sans-serif;
+  /* Above and below the jar: the two ends of its background, see PAGE in src/draw.js. */
+  background:linear-gradient(#FFF7F2 50%,#FFE6EA 50%);color:#4A3B52;font:16px system-ui,sans-serif;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 header{flex:none;height:56px;display:flex;align-items:center;gap:6px;padding:4px 8px}
 button{flex:none;min-width:44px;min-height:44px;padding:0 8px;white-space:nowrap;border:0;border-radius:12px;background:#4A3B52;color:#FFF;font:14px system-ui,sans-serif;touch-action:none}

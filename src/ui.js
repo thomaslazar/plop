@@ -1,7 +1,7 @@
 // The feel test: one plain jar with dropping, merging and a speed readout. No score, no losing, no saving yet.
 
-import {JAR, RADII, STEP, FEELS, createWorld, addBody, step, outline, contacts, threads, startMerge, spawnY, landingY,
-  startX} from './body.js';
+import {JAR, RADII, STEP, FEELS, createWorld, addBody, step, contacts, startMerge, spawnY} from './body.js';
+import {createPainter} from './draw.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
@@ -11,14 +11,9 @@ const SPEED = 600;                     // downward speed of a released slime, un
 const WEIGHTS = [30, 25, 20, 15, 10];  // how often levels 0 to 4 drop, in percent
 const FULL = 40;                       // slimes in a filled jar
 const EVERY = 12;                      // steps between two slimes while filling
-const ABOVE = 78, AROUND = 8;          // room over the rim, and beside and under the jar, in jar units
-// Smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint.
-const COLOURS = [[56, 205, 232], [255, 134, 192], [255, 216, 64], [164, 112, 236], [172, 220, 64], [240, 72, 64],
-  [66, 122, 234], [255, 150, 54], [118, 230, 186]];
-const INK = '#3A2A40', GLASS = '#B9A48C', INSIDE = '#FFFDF8', PAGE = '#FBF3E4';
 
 const $ = id => document.getElementById(id);
-const canvas = $('jar'), g = canvas.getContext('2d', {alpha: false});
+const canvas = $('jar');
 
 /* ---------- game ---------- */
 // Seeded random numbers from 0 to 1.
@@ -59,7 +54,9 @@ function tick() {
     if (!merging) break;
     const a = world.bodies.find(b => b.id === idA), b = world.bodies.find(b => b.id === idB);
     // Either may be gone or merging already.
-    if (b && a?.level === b.level) startMerge(world, idA, idB, a.level < RADII.length - 1 ? a.level + 1 : null);
+    if (b && a?.level === b.level && startMerge(world, idA, idB, a.level < RADII.length - 1 ? a.level + 1 : null)) {
+      painter.join(idA, idB);
+    }
   }
   for (const d of droplets) { d.vy += 1500 * STEP; d.x += d.vx * STEP; d.y += d.vy * STEP; }
   if (droplets.length) droplets = droplets.filter(d => d.y < JAR.h);
@@ -73,145 +70,19 @@ function splash({x, y, level}) {
 }
 
 /* ---------- drawing ---------- */
-const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + t * (b[i] - v)))})`;
-const DARK = COLOURS.map(c => c.map((v, i) => v + 0.45 * ([40, 20, 60][i] - v)));  // the outlines
-const FILL = COLOURS.map(c => mix(c, c, 0)), EDGE = DARK.map(c => mix(c, c, 0));
-const view = {scale: 1, x: 0, y: 0, ratio: 1};  // CSS pixels per jar unit, and where the rim starts
-let wide = 0;  // the last width of the canvas
+const painter = createPainter(canvas), {view} = painter;
+let wide = 0;       // the last width of the canvas
+let stale = true;   // whether the picture has to be painted although no slime moves
 
 function fit() {
-  const {width: w, height: h} = canvas.getBoundingClientRect(), ratio = devicePixelRatio;
+  const {width: w, height: h} = canvas.getBoundingClientRect();
   if (w !== wide) letGo();  // the finger is over another place now
   wide = w;
-  canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
-  const scale = Math.min(w / (JAR.w + 2 * AROUND), h / (ABOVE + JAR.h + AROUND));
-  Object.assign(view, {scale, ratio, x: (w - scale * JAR.w) / 2, y: h - scale * (JAR.h + AROUND)});
-  paint();  // a resized canvas is empty
+  painter.fit(w, h, devicePixelRatio);
+  paint(0);  // a resized canvas is empty
 }
 
-function paint() {
-  const {scale, ratio, x, y} = view;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = PAGE;
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  g.setTransform(scale * ratio, 0, 0, scale * ratio, x * ratio, y * ratio);
-  g.lineCap = g.lineJoin = 'round';
-  jar();
-  g.lineWidth = 2;
-  for (const t of threads(world)) thread(t);
-  for (const b of world.bodies) {
-    skin(outline(b));
-    colour(b);
-    g.fill(); g.stroke();
-  }
-  for (const b of world.bodies) faces(b);
-  for (const d of droplets) { g.fillStyle = FILL[d.level]; disc(d.x, d.y, d.r); g.fill(); }
-  hanging();
-}
-
-function jar() {
-  const o = 3, c = JAR.corner + o;  // the glass lies outside the jar
-  g.beginPath();
-  g.moveTo(-o, 0);
-  g.arcTo(-o, JAR.h + o, c, JAR.h + o, c);
-  g.arcTo(JAR.w + o, JAR.h + o, JAR.w + o, 0, c);
-  g.lineTo(JAR.w + o, 0);
-  g.fillStyle = INSIDE; g.fill();
-  g.strokeStyle = GLASS; g.lineWidth = 4; g.stroke();
-}
-
-// A smooth curve that touches the middle of every edge.
-function skin(p) {
-  const m = p.length;
-  let x = p[m - 2], y = p[m - 1];
-  g.beginPath();
-  g.moveTo((x + p[0]) / 2, (y + p[1]) / 2);
-  for (let i = 0; i < m; i += 2) {
-    x = p[i]; y = p[i + 1];
-    const j = (i + 2) % m;
-    g.quadraticCurveTo(x, y, (x + p[j]) / 2, (y + p[j + 1]) / 2);
-  }
-  g.closePath();
-}
-
-// A gooey neck between two slimes that have just parted, thinner the weaker it is. Its ends are hidden behind them.
-function thread({a, b, ax, ay, bx, by, strength}) {
-  const p = world.bodies.find(o => o.id === a), q = world.bodies.find(o => o.id === b);
-  const wide = 0.25 * Math.min(p.r, q.r);  // half the width at the ends
-  // The two corners inside a slime, on both sides of the way from its centre to the place on its skin.
-  const root = (o, x, y) => {
-    const d = Math.hypot(x - o.x, y - o.y) || 1, c = wide * (x - o.x) / d, s = wide * (y - o.y) / d;
-    return [x - c - s, y - s + c, x - c + s, y - s - c];
-  };
-  const [x1, y1, x2, y2] = root(p, ax, ay), [x3, y3, x4, y4] = root(q, bx, by), mx = (ax + bx) / 2, my = (ay + by) / 2;
-  const half = wide * strength * strength, d = Math.hypot(bx - ax, by - ay) || 1;
-  const nx = -(by - ay) / d * half, ny = (bx - ax) / d * half;
-  const paint = g.createLinearGradient(ax, ay, bx, by);
-  paint.addColorStop(0, FILL[p.level]); paint.addColorStop(1, FILL[q.level]);
-  g.beginPath();
-  g.moveTo(x1, y1);
-  g.quadraticCurveTo(mx + nx, my + ny, x4, y4);
-  g.lineTo(x3, y3);
-  g.quadraticCurveTo(mx - nx, my - ny, x2, y2);
-  g.closePath();
-  g.fillStyle = paint; g.strokeStyle = EDGE[p.level];
-  g.fill(); g.stroke();
-}
-
-// A merging slime changes from the old colour to the new one; two of the biggest keep theirs.
-function colour({level, merge}) {
-  g.fillStyle = FILL[level]; g.strokeStyle = EDGE[level];
-  if (!merge || merge.plop) return;
-  g.fillStyle = mix(COLOURS[level - 1], COLOURS[level], merge.t);
-  g.strokeStyle = mix(DARK[level - 1], DARK[level], merge.t);
-}
-
-function disc(x, y, r) { g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); }
-
-// The two old faces until they meet, then the new one, which grows to its size.
-function faces({x, y, r, level, merge: m}) {
-  if (!m) return face(x, y, r);
-  const old = m.plop ? RADII[level] : RADII[level - 1];
-  if (Math.hypot(m.ax - m.bx, m.ay - m.by) > 0.9 * old) { face(m.ax, m.ay, old); face(m.bx, m.by, old); }
-  else face(x, y, old + m.t * (r - old));
-}
-
-function face(x, y, r) {
-  const e = 0.34 * r, eye = 0.11 * r;
-  g.fillStyle = g.strokeStyle = INK;
-  g.beginPath();
-  g.arc(x - e, y, eye, 0, 2 * Math.PI);
-  g.moveTo(x + e + eye, y);
-  g.arc(x + e, y, eye, 0, 2 * Math.PI);
-  g.fill();
-  g.lineWidth = Math.max(1, 0.06 * r);
-  g.beginPath();
-  g.arc(x, y + 0.1 * r, 0.16 * r, 0.15 * Math.PI, 0.85 * Math.PI);
-  g.stroke();
-}
-
-function hanging() {
-  const {level} = hand, r = RADII[level], x = startX(level, hand.x);
-  // Right above the last one while that is still in the way, but always in sight.
-  const y = Math.max(spawnY(world, level, x), 2 + r - view.y / view.scale);
-  if (hand.line) {
-    const end = landingY(world, level, x);
-    g.globalAlpha = 0.4;
-    g.strokeStyle = INK; g.lineWidth = 2;
-    if (end - y > 2 * r) {
-      g.setLineDash([1, 7]);
-      g.beginPath(); g.moveTo(x, y + r); g.lineTo(x, end - r); g.stroke();
-      g.setLineDash([]);
-    }
-    disc(x, end, r); g.stroke();
-    g.globalAlpha = 1;
-  }
-  disc(x, y, r);
-  colour({level});
-  g.lineWidth = 2;
-  g.fill(); g.stroke();
-  face(x, y, r);
-}
+function paint(steps) { stale = painter.paint({world, hand, droplets}, steps); }
 
 /* ---------- readout ---------- */
 // Counted since the last press of a button and only while slimes move (see speed.js), because Safari's clock is too
@@ -247,11 +118,12 @@ for (const [name, type] of Object.entries(TOUCHES)) canvas.addEventListener(name
   const box = canvas.getBoundingClientRect();
   const {x, drop} = aim(hand, {type, id: e.pointerId, x: (e.clientX - box.left - view.x) / view.scale,
     y: (e.clientY - box.top - view.y) / view.scale});
+  stale = true;
   if (!drop) return;
   release(hand.level, x);
   hand.level = pick(draw);
 });
-const letGo = () => aim(hand, {type: 'cancel', id: hand.finger});
+const letGo = () => { stale = true; aim(hand, {type: 'cancel', id: hand.finger}); };
 
 function newRound() {
   world = createWorld(feel);
@@ -284,10 +156,12 @@ document.addEventListener('visibilitychange', () => {
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
-  const start = performance.now(), moved = world.quiet < 2;
-  for (let due = stepsDue(clock, now); due > 0; due--) tick();
+  const start = performance.now(), moved = world.quiet < 2, steps = stepsDue(clock, now);
+  // Before the steps, so that the last change is painted too.
+  const changed = moved || stale || droplets.length > 0;
+  for (let due = steps; due > 0; due--) tick();
   const middle = performance.now();
-  paint();
+  if (changed) paint(steps);
   count(now, moved, middle - start, performance.now() - middle);
 }
 

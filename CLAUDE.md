@@ -55,6 +55,13 @@ Read before changing behaviour:
     than usual and `body.merge` has the two old centres for the faces.
 - `src/loop.js`: how many physics steps a frame runs (`stepsDue`). `src/aim.js`: touches to aiming and drops (`aim`).
   `src/speed.js`: what the speed readout counts. All pure.
+- `src/draw.js`: the picture (`createPainter`): jar, slimes, threads, droplets, the hanging slime. The game calls `join`
+  whenever a merge starts, before the next `paint`.
+  - Light, bubbles and highlight come from the live outline (`ellipse`, `reach`), and the inside swings behind it (`sway`).
+  - Keep it cheap: no clips, shadows or filters; gradients are made once per size for a circle of radius 1 and stretched.
+    Only merging slimes and threads make their own. About 6 fills and 3 strokes per slime.
+  - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
+    after a change that no physics step makes.
 - `index.html`, `style.css`, `src/ui.js`: the feel test, one plain jar with a speed readout. Its English developer texts
   are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. “Feel”
   goes to the next feel, starts a new round and is remembered in `plop-feel`. The readout counts from the last button
@@ -62,8 +69,8 @@ Read before changing behaviour:
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. There is no
   `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
-- `tests/`: `loop`, `aim`, `speed`, `body` (one slime), `pile`, `merge`, `plop`, `rapid` (fast drops, overfull jar),
-  `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile), `sleep` (finished games come to
+- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers), `body` (one slime), `pile`, `merge`, `plop`,
+  `rapid` (fast drops, overfull jar), `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile), `sleep` (finished games come to
   rest), `feels` (what sets the four feels apart). `softer`, `sticky`, `both` and their `-games` files run the safety
   tests of the other files again with that feel and one seed (`runWith` in `shape.mjs`, which holds the shared helpers);
   such tests take `createWorld` from `shape.mjs`. Keep slow tests spread over the files, which run in parallel.
