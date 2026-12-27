@@ -27,7 +27,7 @@ Read before changing behaviour:
   `src/ui.js` first. Another branch has to be added there and allowed in the `github-pages` environment.
   Versions are builds, 0.1.x: only the last number goes up. No semver yet.
 - Physics speed: `node tools/bench.mjs [feel]` prints ms per step for a jar of 40 slimes, settled and busy. Limit: 0.8
-  while busy, currently about 0.6, with the other feels 0.7. A settled jar costs next to nothing, because `step`
+  while busy, currently about 0.65. A settled jar costs next to nothing, because `step`
   skips it once every slime sleeps.
 - Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
   running; prints console errors. `--eval JS` and `--run file.mjs` (touches, several pictures) are described at the top
@@ -43,15 +43,19 @@ Read before changing behaviour:
     (`wide`, `lean`) and lets it swing back. A slime sleeps only once that has died down.
   - `DENT` limits how far two slimes press into each other. It is what keeps slimes from squeezing through the pile;
     making the skins stiffer does not.
-  - Four feels to compare, until the owner picks one: `createWorld(feel)` with `now` (the default), `both`, `gooey` or `glue`;
-    their numbers are in `FEELS`. `both` is softer and lies flatter, but a slime that moves is held off its neighbours as
-    if it were round (`ease`), or it would slip through the pile. It also clings (`cling`): touching skins lose part of
-    their sliding, and parted ones draw at each other for 0.3 s with less than the weight of the lighter one, so nothing
-    can hang in mid-air.
-  - `gooey` and, stronger, `glue` build on `both`: slimes stay joined for as long as they lie next to each other (`hold`,
-    `bond`), and hop, glide and swing little. A bond only slows two slimes against each other, so what hangs always sinks.
-    It must not draw at slimes that nearly touch, and it tires, or a finished pile would tremble for ever.
-  - `threads(world)` lists the parted pairs for drawing, and with `hold` the touching ones too.
+  - Moulding: the rest shape of a slime that lies still against others creeps towards the shape it is pressed into
+    (`mould`, `long`), so nothing pushes it back to round while they are there. Touching slimes also draw closer for a
+    while (`hug`). All of it stops with `ease`, which falls as soon as a slime moves, so moulding does not become
+    travelling. Longer or deeper moulding keeps full jars awake.
+  - `SINK` is the `DENT` of slimes that lie still. The further the two are apart, the longer a pile rocks before it
+    rests.
+  - A last contact pass covers only slimes that lie still. Sleeping ones do not give way in it.
+  - Two feels to compare, until the owner picks one: `createWorld(feel)` with `glue` (the default, also for unknown names)
+    or `gooey`; their numbers are in `FEELS`. Both lie flat, hardly bounce and cling (`cling`): touching slimes stay
+    joined (`bond`), and it takes force to part them, but whatever hangs sinks. A bond must not draw at slimes that
+    nearly touch, and it tires, or a finished pile would tremble for ever. A slime that moves is held off its
+    neighbours as if it were round (`ease`), or it would slip through the pile. `threads(world)` lists the joined pairs
+    for drawing.
 - `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
   - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
     null for the plop). Ids later in the same list may be gone by then.
@@ -82,8 +86,8 @@ Read before changing behaviour:
   `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, and where goo may be), `body` (one slime), `pile`, `merge`, `plop`,
-  `rapid` (fast drops, overfull jar), `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile), `sleep` (finished games come to
-  rest), `feels` (what sets the four feels apart). `both`, `gooey`, `glue` and their `-games` files run the safety
+  `rapid` (fast drops, overfull jar), `feel` (narrow gaps, sturdy shapes), `snuggle` (moulding), `squeeze` (slimes passing through a pile), `sleep` (finished games come to
+  rest), `feels` (what both feels have to do). They run with `glue`; `gooey` and `gooey-games` run the safety
   tests of the other files again with that feel and one seed (`runWith` in `shape.mjs`, which holds the shared helpers);
   such tests take `createWorld` from `shape.mjs`. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.

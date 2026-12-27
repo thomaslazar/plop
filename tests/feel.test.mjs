@@ -1,54 +1,8 @@
-// The feel the owner asked for after playing on a phone: slimes glide, shove, swing slowly and keep out of narrow gaps.
+// Slimes keep out of narrow gaps and are never pressed thin.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, STEP, createWorld, addBody, step, outline} from '../src/body.js';
-import {box, seconds, run, spawn, pile, passes} from './shape.mjs';
-
-for (const level of [0, 1, 2, 3, 4]) test(`level ${level} dropped at the wall glides far and stops softly`, () => {
-  const world = createWorld(), b = spawn(world, level, 0);
-  let far = 0, fastest = 0, brake = 0, last = 0;
-  run(world, 4, () => {
-    far = Math.max(far, b.x);
-    fastest = Math.max(fastest, b.vx);
-    // Past the corner and free of the walls nothing may stop it at once.
-    if (b.x > 80 && b.x < 200 && last > 0) brake = Math.max(brake, last - b.vx);
-    last = b.vx;
-  });
-  assert.ok(far > (level < 4 ? 0.6 : 0.45) * JAR.w, `gets to ${far}`);
-  assert.ok(brake < 0.25 * fastest, `slows by ${brake} in one step`);
-  assert.ok(b.asleep);
-});
-
-// How far a slime from the wall shoves another that rests near the middle.
-function shove(level, other) {
-  const world = createWorld(), target = addBody(world, other, 150, JAR.h - RADII[other], 0);
-  run(world, 1);
-  const {x} = target;
-  spawn(world, level, 0);
-  run(world, 3);
-  return target.x - x;
-}
-test('a slime from the wall shoves one of its size, a much bigger one much less', () => {
-  for (const level of [1, 2, 3]) {
-    const way = shove(level, level);
-    assert.ok(way > RADII[level], `level ${level} moves by ${way}`);
-  }
-  assert.ok(shove(1, 7) < 0.3 * shove(1, 1), `${shove(1, 7)}`);
-});
-
-for (const level of [0, 2, 4, 6, 8]) test(`level ${level} swings slowly and for a while, then sleeps`, () => {
-  const world = createWorld(), b = spawn(world, level, JAR.w / 2), ratios = [];
-  while (!b.landed) step(world);
-  run(world, 4, () => { const {w, h} = box(outline(b)); ratios.push(w / h); });
-  const at = (from, to, pick) => {
-    const part = ratios.slice(seconds(from), seconds(to));
-    return {value: pick(...part), time: from + part.indexOf(pick(...part)) * STEP};
-  };
-  const wide = at(0, 0.3, Math.max), tall = at(0.2, 0.9, Math.min), again = at(0.6, 1.6, Math.max);
-  assert.ok(wide.value > 1.5 && tall.value < 0.95 && again.value > 1.2, `${wide.value}, ${tall.value}, ${again.value}`);
-  assert.ok(again.time - wide.time > 0.7 && again.time - wide.time < 1.5, `period ${again.time - wide.time} s`);
-  assert.ok(b.asleep);
-});
+import {outline} from '../src/body.js';
+import {pile, passes} from './shape.mjs';
 
 for (const level of [0, 1, 2, 3, 4]) test(`level ${level} slips through a slightly narrow gap only`, () => {
   assert.ok(passes(level, 0.85, 0), 'a gap of 85%');

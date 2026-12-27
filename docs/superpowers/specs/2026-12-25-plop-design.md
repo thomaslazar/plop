@@ -145,21 +145,22 @@ Numbers here are starting points for tuning.
 - **Body:** 12 points for the smallest slime up to 30 for the biggest. Neighbouring points keep their
   distance, the enclosed area is held by pressure, and a weak pull towards the round rest shape
   brings it back to rest.
-- **Swing:** a hit stretches the rest shape, which then swings slowly between wide and tall, with a period of about 1 to
-  1.3 s, and dies down over 2 to 3 s, sooner between others.
-- **Gliding:** there is little friction on walls and floor. A small or medium slime dropped at the wall glides to the
-  middle of the jar or beyond and shoves what is in its way.
+- **Swing:** a hit stretches the rest shape, which then swings slowly between wide and tall and dies down after about one
+  swing.
 - **Less bounce (2026-12-27).** After the second phone test the owner took back the wish for momentum: too bouncy,
-  especially with few slimes in the jar. In the feels `gooey` and `glue` the two points above do not hold. A drop lands
-  with a soft splat and no hop, a slime from the wall oozes out of the corner and stops soon, bumped neighbours are only
-  nudged, and the swing dies down after about one. Falling speed and softness stay. `now` and `both` keep the old
-  behaviour for comparison until the owner picks a feel.
-- **Stickiness.** In `gooey` and `glue`, slimes that touch stay joined by a visible bridge of goo for as long as they lie
+  especially with few slimes in the jar. A drop lands with a soft splat and no hop, a slime from the wall oozes out of the
+  corner and stops soon, and bumped neighbours are only nudged. Two feels are left to compare, `glue` (the default) and
+  the less sticky `gooey`.
+- **Moulding (2026-12-27).** After the third phone test: slimes that lie together snuggle up and do not keep their form
+  by force. Within a second or two they mould to each other like dough, with long shared edges and hardly any gaps, and
+  stay that way. The volume stays, and no slime gets thinner than about half its diameter. A slime left alone slowly goes
+  back to its soft dome. A moving slime does not mould, so that none travels through the pile.
+- **Stickiness.** Slimes that touch stay joined by a visible bridge of goo for as long as they lie
   next to each other. It takes force to part them, a slime oozes slowly down the side of another, and nothing hangs in
   mid-air for good. Two alike still merge as soon as they touch.
 - **Core:** a circle of about 60% of the radius at the centre. Cores never overlap, which stops slimes from
-  passing through each other or tangling under load. Two slimes also press into each other by at most about 16% of
-  the smaller radius, so they slip only through gaps of about 80% of their diameter or more.
+  passing through each other or tangling under load. Two slimes also press into each other by at most about 14% of
+  the smaller radius, 18% once they lie still, so they slip only through gaps of about 80% of their diameter or more.
 - **Contact:** skins push each other apart where they meet and slide with a little friction. The jar has
   straight walls, a floor and rounded bottom corners.
 - **Method:** position-based dynamics with fixed steps of 1/120 s. Resting piles must come to

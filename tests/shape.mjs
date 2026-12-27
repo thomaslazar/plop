@@ -5,10 +5,8 @@ import * as body from '../src/body.js';
 import {JAR, RADII, STEP, addBody, step, outline, contacts, spawnY} from '../src/body.js';
 
 // The feel that createWorld makes worlds of. Files like gooey.test.mjs run the tests of other files with their own.
-export let feel = 'now';
+export let feel = 'glue';
 export const createWorld = () => body.createWorld(feel);
-// Slimes at rest are not wider than this, times their height.
-export let widest = 1.3;
 
 export function box(p) {
   let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
@@ -144,7 +142,6 @@ export let SEEDS = [1, 2, 3, 4, 5, 6];
 export function runWith(name, ...files) {
   feel = name;
   SEEDS = [1];
-  widest = 1.8;
   describe(name, async () => { for (const file of files) await import(`./${file}.test.mjs`); });
 }
 
@@ -186,8 +183,8 @@ export function buried(seed, level, count) {
   }
 }
 // Whether a slime gets through between two that nothing can move, `gap` of its diameter apart, with others on top.
-export function passes(level, gap, load, feel) {
-  const world = body.createWorld(feel), r = RADII[level], y = 230, off = RADII[7] + gap * r;
+export function passes(level, gap, load, name = feel) {
+  const world = body.createWorld(name), r = RADII[level], y = 230, off = RADII[7] + gap * r;
   const posts = [-off, off].map(x => {
     const b = addBody(world, 7, JAR.w / 2, y, 0);
     b.x += x;

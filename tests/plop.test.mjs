@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, RADII, step, outline, contacts, startMerge} from '../src/body.js';
-import {feel, area, depth, random, createWorld, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
+import {area, depth, random, createWorld, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
 
 for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`, () => {
   const {world, a, b} = buried(seed, 8, 10), plops = [];
@@ -37,11 +37,9 @@ for (const [x, small] of [[148, 0], [0, 6], [296, 12]]) test(`two of the biggest
   assert.equal(world.bodies.length, small);
 });
 
-// Seed, smallest and largest level, drops, most slimes at once. The two special ones once threw a neighbour of a merge;
-// with the other feels they mean nothing, so those get a short round with big slimes instead, in which
-// fewer find a match.
-const SPECIAL = feel === 'now' ? [[36, 3, 7, 80, 30], [43, 0, 4, 80, 30]] : [[36, 3, 7, 40, Infinity]];
-const ENOUGH = feel === 'now' ? 0.6 : 0.3;
+// Seed, smallest and largest level, drops, most slimes at once. The last two are rounds with big slimes, in which fewer
+// find a match, and a jar kept at 30 slimes.
+const SPECIAL = [[36, 3, 7, 40, Infinity], [43, 0, 4, 80, 30]], ENOUGH = 0.3;
 const ROUNDS = [...SEEDS.map(seed => [seed, 0, 4, 100, Infinity]), ...SPECIAL];
 for (const [seed, low, high, drops, most] of ROUNDS) {
   test(`merging everything that can merge stays sound, levels ${low} to ${high}, seed ${seed}`, () => {

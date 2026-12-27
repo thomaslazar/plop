@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, RADII, STEP, addBody, step, outline, centre, contacts, startMerge} from '../src/body.js';
-import {box, area, crosses, assertInside, createWorld, widest, SEEDS, run, get, assertSound, buried,
+import {box, area, crosses, assertInside, createWorld, SEEDS, run, get, assertSound, buried,
   watch} from './shape.mjs';
 
 // Two slimes side by side on the floor, touching.
@@ -34,7 +34,7 @@ for (let level = 0; level < 9; level++) test(`two of level ${level} merge into o
   run(world, 2, () => assertSound(world));
   assert.ok(Math.abs(area(outline(m)) / (Math.PI * r * r) - 1) < 0.05);
   const {w, h} = box(outline(m));
-  assert.ok(w / h > 1.03 && w / h < widest, `rest shape ${w / h}`);
+  assert.ok(w / h > 1.03 && w / h < 1.8, `rest shape ${w / h}`);
 });
 
 test('a merge starts with a neck that fills in', () => {

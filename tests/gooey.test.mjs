@@ -1,2 +1,2 @@
 import {runWith} from './shape.mjs';
-runWith('gooey', 'pile', 'merge', 'rapid', 'squeeze');
+runWith('gooey', 'body', 'feel', 'pile', 'merge', 'rapid', 'squeeze');
