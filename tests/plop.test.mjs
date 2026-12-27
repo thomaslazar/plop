@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, outline, contacts, startMerge} from '../src/body.js';
+import {JAR, RADII, step, outline, contacts, startMerge} from '../src/body.js';
 import {feel, area, depth, random, createWorld, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
 
 for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`, () => {
@@ -17,6 +17,24 @@ for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`
   assert.ok(plops[0].x > 50 && plops[0].x < 246 && plops[0].y > 150);
   assert.ok(size > 1.1 * joined, 'swells before it vanishes');
   assert.equal(world.bodies.length, 10);
+});
+
+// They are too wide to lie side by side: the second one comes down on the first and beside it.
+for (const [x, small] of [[148, 0], [0, 6], [296, 12]]) test(`two of the biggest meet and plop, ${small} small ones`, () => {
+  const world = createWorld(), next = random(small + 1), biggest = RADII.length - 1;
+  for (let i = 0; i < small; i++) { spawn(world, Math.floor(next() * 4), next() * JAR.w); run(world, 0.2); }
+  const a = spawn(world, biggest, x);
+  run(world, 2);
+  const b = spawn(world, biggest, JAR.w - x), plops = [];
+  let meet = false;
+  for (let i = 0; i < 240 && !meet; i++) {
+    step(world);
+    meet = contacts(world).some(pair => pair.includes(a.id) && pair.includes(b.id));
+  }
+  assert.ok(meet && startMerge(world, a.id, b.id, null));
+  watch(world, a.id, 2, events => plops.push(...events.filter(e => e.type === 'plop')));
+  assert.deepEqual(plops.map(e => [e.id, e.level]), [[a.id, biggest]]);
+  assert.equal(world.bodies.length, small);
 });
 
 // Seed, smallest and largest level, drops, most slimes at once. The two special ones once threw a neighbour of a merge;
@@ -43,7 +61,7 @@ for (const [seed, low, high, drops, most] of ROUNDS) {
         }
         for (const [a, b] of contacts(world)) {
           const level = get(world, a)?.level;
-          if (level !== get(world, b)?.level || !startMerge(world, a, b, level < 8 ? level + 1 : null)) continue;
+          if (level !== get(world, b)?.level || !startMerge(world, a, b, level < 9 ? level + 1 : null)) continue;
           merges++;
           const p = outline(get(world, a));
           for (const o of world.bodies) if (o.id !== a) {

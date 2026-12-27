@@ -10,7 +10,7 @@ for (const [seed, gap] of TURNING) test(`a finished pile falls asleep, seed ${se
   const merge = () => {
     for (const [a, b] of contacts(world)) {
       const level = get(world, a)?.level;
-      if (level === get(world, b)?.level) startMerge(world, a, b, level < 8 ? level + 1 : null);
+      if (level === get(world, b)?.level) startMerge(world, a, b, level < 9 ? level + 1 : null);
     }
   };
   for (let i = 0; i < 100; i++) {

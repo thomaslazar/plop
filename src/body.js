@@ -6,7 +6,7 @@ import {morph, moveCentres, endMerge} from './merge.js';
 export {startMerge} from './merge.js';
 
 export const JAR = {w: 296, h: 360, line: 24, corner: 46};
-export const RADII = [13, 17, 22, 28, 35, 43, 52, 62, 74];
+export const RADII = [13, 17, 22, 28, 35, 43, 52, 62, 74, 88];
 export const STEP = 1 / 120;
 
 const GRAVITY = 2900;   // units/s², a fall from the rim to the floor takes half a second

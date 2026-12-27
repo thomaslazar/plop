@@ -12,7 +12,7 @@ function pair(level, x = JAR.w / 2) {
   return {world, a, b};
 }
 
-for (let level = 0; level < 8; level++) test(`two of level ${level} merge into one untangled ring`, () => {
+for (let level = 0; level < 9; level++) test(`two of level ${level} merge into one untangled ring`, () => {
   const {world, a, b} = pair(level), sum = area(outline(a)) + area(outline(b));
   assert.equal(startMerge(world, a.id, b.id, level + 1), true);
   let steps = 0, event, last = sum;
@@ -107,7 +107,7 @@ test('a merge keeps the average speed, capped', () => {
   assert.ok(fast.bodies[0].vy < 700);
 });
 
-for (const seed of SEEDS) for (const [level, count] of [[2, 38], [5, 32], [7, 14]]) {
+for (const seed of SEEDS) for (const [level, count] of [[2, 38], [5, 32], [7, 14], [8, 8]]) {
   test(`a merge of level ${level} under a pile throws nobody, seed ${seed}`, () => {
     const {world, a, b} = buried(seed, level, count);
     assert.ok(startMerge(world, a.id, b.id, level + 1));

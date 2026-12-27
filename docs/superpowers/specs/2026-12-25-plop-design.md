@@ -83,7 +83,7 @@ functions to add, remove, merge and step slimes and to read an outline, a centre
 3. The next slime is ready at once, with no waiting time: it can be dropped as soon as the last one is released. Rapid
    firing is a wanted last-ditch move when the jar is nearly full.
 4. Two slimes of the same size merge into the next size as soon as they touch. Chains are possible.
-5. Two of the biggest size vanish with a plop.
+5. Two of the biggest size, size 10, vanish with a plop.
 6. The round ends when any landed slime stays above the line for 3 seconds without a break.
 
 Slimes are released with some downward speed. If the last one is still in the way, the new one starts just above it, so
@@ -97,13 +97,14 @@ three. The bot gives a first estimate; the play log of real rounds decides.
 
 ### Slimes
 
-Nine sizes. Colours, smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint.
+Ten sizes. Colours, smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint, deep raspberry.
 The order deliberately avoids a rainbow. Each size has its own face, so colour is not the only way to
 tell sizes apart. The mockup has only six different faces: keep those for sizes 1 to 5 and 9, and draw three new ones
-in the same style for sizes 6 to 8 **(call)**. The owner sees them in step 3.
+in the same style for sizes 6 to 8 **(call)**. Size 10, added after the second phone test, laughs like sizes 2 and 7.
+The owner sees them in step 3.
 
 The jar starts as in the mockup: 296 wide and 360 high, with the line 24 below the rim. Starting radii in
-the same units: 13, 17, 22, 28, 35, 43, 52, 62, 74.
+the same units: 13, 17, 22, 28, 35, 43, 52, 62, 74, 88.
 They are tuned by playing, within one rule: each radius is less than 1.41 times the one before. The new
 slime then covers less area than the two that made it, so a merge always frees space **(call)**.
 
@@ -141,7 +142,7 @@ slimes. It only deforms them and never throws them.
 
 Numbers here are starting points for tuning.
 
-- **Body:** 12 points for the smallest slime up to 28 for the biggest. Neighbouring points keep their
+- **Body:** 12 points for the smallest slime up to 30 for the biggest. Neighbouring points keep their
   distance, the enclosed area is held by pressure, and a weak pull towards the round rest shape
   brings it back to rest.
 - **Swing:** a hit stretches the rest shape, which then swings slowly between wide and tall, with a period of about 1 to

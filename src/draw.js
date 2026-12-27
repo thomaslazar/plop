@@ -4,8 +4,9 @@
 
 import {JAR, RADII, STEP, outline, threads, spawnY, landingY, startX, setSize} from './body.js';
 
-// Smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint.
-const HUES = [190, 332, 47, 268, 80, 3, 216, 27, 158];
+// Smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint, raspberry.
+const HUES = [190, 332, 47, 268, 80, 3, 216, 27, 158, 338];
+const DEEP = [,,,,,,,,, 0.7];  // darker than the others by this, or raspberry would look like pink
 const ABOVE = 78, AROUND = 8;  // room over the rim, and beside and under the jar, in jar units
 const PAGE = ['#FFF7F2', '#FFE6EA'], INSIDE = 'rgba(255,255,255,.65)', GLASS = '#E8A9B8', AIM = '#D25A78';
 const BLEND = 0.8;       // seconds in which a merged slime takes on its new colour; the merge itself takes 0.3
@@ -26,7 +27,8 @@ function rgb(h, s, l) {  // from degrees and percent
 }
 const css = (c, a) => `rgba(${c.map(Math.round)},${a})`;
 // The colours of a slime: light inside, body, towards the skin, bright rim, skin.
-const TONES = HUES.map(h => [rgb(h, 98, 80), rgb(h, 90, 66), rgb(h, 80, 53), rgb(h, 100, 91), rgb(h, 80, 47)]);
+const TONES = HUES.map((h, i) => [[98, 80], [90, 66], [80, 53], [100, 91], [80, 47]]
+  .map(([s, l]) => rgb(h, s, l * (DEEP[i] ?? 1))));
 const INK = HUES.map(h => css(rgb(h, 60, 17), 1)), CHEEK = HUES.map(h => css(rgb((h + 348) % 360, 95, 52), 0.45));
 const mix = (a, b, t) => a.map((c, i) => c.map((v, k) => v + t * (b[i][k] - v)));
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -340,7 +342,7 @@ export function createPainter(canvas) {
     for (const s of [-1, 1]) dot(x + 1.5 * s * e, m, 0.14 * u, 0.09 * u);
     g.fillStyle = CHEEK[level]; g.fill();
     // Eyes: open, happy or sleepy.
-    const eyes = ['oo', 'hh', 'oo', 'ss', 'oh', 'oo', 'hh', 'oo', 'ss'][level], open = [];
+    const eyes = ['oo', 'hh', 'oo', 'ss', 'oh', 'oo', 'hh', 'oo', 'ss', 'hh'][level], open = [];
     g.fillStyle = g.strokeStyle = INK[level];
     g.lineWidth = Math.max(1.1, 0.055 * u);
     g.beginPath();  // everything filled
@@ -350,7 +352,7 @@ export function createPainter(canvas) {
       dot(open.at(-1), y, eye, 1.15 * eye);
     }
     if (level === 0 || level === 5) dot(x, m + 0.5 * w, 0.6 * w, 0.75 * w);  // surprised
-    if (level === 1 || level === 6) arc(x, m - 0.2 * w, 1.3 * w, 0, Math.PI);  // laughing
+    if (level === 1 || level === 6 || level === 9) arc(x, m - 0.2 * w, 1.3 * w, 0, Math.PI);  // laughing
     g.fill();
     g.beginPath();  // everything drawn as a line
     for (const i of [0, 1]) {

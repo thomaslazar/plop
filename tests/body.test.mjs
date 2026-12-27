@@ -18,7 +18,7 @@ function run(world, s, each = () => {}) {
 }
 
 test('each radius is under 1.41 times the previous', () => {
-  assert.equal(RADII.length, 9);
+  assert.equal(RADII.length, 10);
   for (let i = 1; i < RADII.length; i++) assert.ok(RADII[i] > RADII[i - 1] && RADII[i] < 1.41 * RADII[i - 1]);
 });
 

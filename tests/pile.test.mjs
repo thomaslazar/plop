@@ -22,7 +22,7 @@ for (const seed of SEEDS) test(`40 slimes come to rest without tangling, seed ${
 });
 
 for (const seed of SEEDS) test(`slimes of all sizes pile up soundly, seed ${seed}`, () => {
-  const {world} = pile(seed, {count: 16, levels: 9, rest: 5, each: w => assertSound(w, 6)});
+  const {world} = pile(seed, {count: 16, levels: 10, rest: 5, each: w => assertSound(w, 6)});
   assertSound(world, 0.8);
 });
 

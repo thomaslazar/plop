@@ -12,7 +12,7 @@ test('there are four feels, and `now` is the usual one', () => {
 });
 
 for (const feel of ['softer', 'sticky', 'both']) test(`${feel}: a slime stays inside and untangled everywhere`, () => {
-  for (let level = 0; level < 9; level++) for (const x of [0, 30, 60, 100, JAR.w / 2, JAR.w]) {
+  for (let level = 0; level < 10; level++) for (const x of [0, 30, 60, 100, JAR.w / 2, JAR.w]) {
     const world = createWorld(feel), b = spawn(world, level, x);
     run(world, 2.5, () => {
       assertInside(outline(b));
@@ -33,7 +33,7 @@ function squash(feel, level) {
   return {most, rest: ratio()};
 }
 for (const feel of SOFT) test(`${feel}: slimes splash wider, rest as low domes, the big ones lowest`, () => {
-  for (let level = 0; level < 9; level++) {
+  for (let level = 0; level < 10; level++) {
     const now = squash('now', level), soft = squash(feel, level);
     assert.ok(soft.most > now.most + 0.1, `level ${level} splashes to ${soft.most}, now ${now.most}`);
     assert.ok(soft.rest > now.rest + 0.12, `level ${level} rests at ${soft.rest}, now ${now.rest}`);
