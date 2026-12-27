@@ -69,6 +69,8 @@ Read before changing behaviour:
     through them. No goo where a third slime is in the way (`taken`). Three looks to compare, `GOOS`: `melt` (the
     default) adds a bright line in place of the two outlines (`melted`, the only goo over slimes), `strings` adds thin
     threads. Between two colours lies the hue between them, not their mix, which would be mud.
+    Nothing in it may switch at a certain gap: flat neighbours hover there (`touch` fades instead). Edges that still
+    leap to another place glide there (`glide`), and a jar is painted until they have arrived.
   - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
     after a change that no physics step makes.
 - `index.html`, `style.css`, `src/ui.js`: the feel test, one plain jar with a speed readout. Its English developer texts

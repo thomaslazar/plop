@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GOOS, ellipse, reach, createInside, sway, notch, createPainter} from '../src/draw.js';
+import {GOOS, ellipse, reach, holds, createInside, sway, notch, createPainter} from '../src/draw.js';
 import {JAR, RADII, createWorld, addBody, step, outline, contacts, startMerge, spawnY} from '../src/body.js';
 import {random, run} from './shape.mjs';
 
@@ -101,6 +101,18 @@ function recorder(look) {
 }
 const lie = (world, level, x) => addBody(world, level, x, JAR.h - RADII[level], 0);
 const bubbles = ({name, fill}) => name === 'fill' && fill === 'rgba(255,255,255,.4)';
+// The outlines of the wet lines of melt, each with its two sides one after the other: behind the first slime nothing
+// else is made of straight pieces.
+function lines(calls) {
+  const out = [];
+  let line = [];
+  for (const {name, args} of calls.slice(calls.findIndex(bubbles))) {
+    if (name === 'moveTo') line = [args];
+    else if (name === 'lineTo') { if (line.push(args) === 2) out.push(line); }
+    else line = [];
+  }
+  return out;
+}
 // Paints the world until all goo is there.
 function grown(look, world) {
   const r = recorder(look);
@@ -178,9 +190,9 @@ test('melt: the wet line stays on the skins, also in a full jar', () => {
     addBody(world, level, x, spawnY(world, level, x), 600);
     for (let k = 0; k < 20; k++) { step(world); r.paint(world); }
     const {calls} = r.paint(world);
-    // Behind the first slime, only these lines are made of straight pieces.
-    for (const {name, args: [x, y]} of calls.slice(calls.findIndex(bubbles))) {
-      if (name !== 'lineTo') continue;
+    for (const line of lines(calls)) for (let k = 0; k < line.length / 2; k++) {
+      const [x, y] = line[k], [u, v] = line.at(-1 - k);
+      if (Math.hypot(x - u, y - v) < 0.2) continue;  // no width here
       seen++;
       for (const b of world.bodies) {
         const dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy) || 1;
@@ -189,4 +201,78 @@ test('melt: the wet line stays on the skins, also in a full jar', () => {
     }
   }
   assert.ok(seen > 1000);
+});
+
+/* ---------- moulded slimes ---------- */
+// Gives a slime the shape of an ellipse with the half axes a and b round x, y.
+function press(o, x, y, a, b) {
+  const p = outline(o);
+  for (let i = 0; i < p.length; i += 2) {
+    p[i] = x + (p[i] - o.x) * a / o.r; p[i + 1] = y + (p[i + 1] - o.y) * b / o.r;
+  }
+  o.x = x; o.y = y;
+}
+// Two tall slimes side by side with flat sides, `gap` apart.
+function tall(gap) {
+  const world = createWorld('glue'), [a, b] = [100, 150 + gap].map(x => {
+    const o = addBody(world, 4, x, 200, 0), p = outline(o);
+    press(o, x, 200, 40, 50);
+    for (let i = 0; i < p.length; i += 2) p[i] = Math.max(x - 25, Math.min(x + 25, p[i]));
+    return o;
+  });
+  const middle = (o, side) => {
+    let best = Infinity, i = 0;
+    outline(o).forEach((v, k, p) => {
+      const far = Math.abs(p[k + 1] - o.y);
+      if (k % 2 === 0 && side * (v - o.x) > 24 && far < best) { best = far; i = k; }
+    });
+    return i;
+  };
+  world.ties.push({a, b, i: middle(a, 1), j: middle(b, -1), apart: gap > 2 ? 0.01 : 0, strength: 1});
+  return world;
+}
+const size = line => {  // how much a wet line covers
+  let sum = 0;
+  line.forEach(([x, y], i) => { const [u, v] = line.at(i - 1); sum += u * y - x * v; });
+  return Math.abs(sum) / 2;
+};
+
+test('goo changes little with the gap between flat neighbours, and so does their wet line', () => {
+  let last, most = 0;
+  for (let gap = 0.5; gap < 7; gap += 0.1) {
+    const world = tall(gap), {calls: all} = grown('melt', world).paint(world);
+    // The ends of both edges: a curve ends where its last two numbers are, and starts where the pen was put before.
+    const ends = all.flatMap(({name, args}, i) => name === 'bezierCurveTo' && all[i - 1].name === 'moveTo'
+      ? [all[i - 1].args, args.slice(-2)] : []).slice(-4).flat();
+    const now = {ends, line: lines(all).reduce((sum, line) => sum + size(line), 0)};
+    assert.equal(ends.length, 8);
+    if (last) {
+      ends.forEach((v, i) => assert.ok(Math.abs(v - last.ends[i]) < 5, `${last.ends} leap to ${ends} at ${gap}`));
+      assert.ok(Math.abs(now.line - last.line) < 0.15 * most + 1, `${last.line} leaps to ${now.line} at ${gap}`);
+    }
+    most = Math.max(most, now.line);
+    last = now;
+  }
+  assert.ok(most > 20, 'there is a line');
+  assert.equal(last.line, 0);
+});
+
+for (const look of GOOS) test(`${look}: no goo across a slime that is pressed very flat`, () => {
+  const world = createWorld('glue'), a = addBody(world, 4, 60, 100, 0), b = addBody(world, 4, 60, 185, 0);
+  const at = (o, y) => outline(o).reduce((best, v, k, p) => k % 2 && y * v > y * p[best + 1] ? k - 1 : best, 0);
+  world.ties.push({a, b, i: at(a, 1), j: at(b, -1), apart: 0.1, strength: 0.9});
+  grown(look, world);
+  const flat = addBody(world, 4, 200, 100, 0);
+  press(flat, 145, 142.5, 2.6 * flat.r, flat.r / 6);  // its end lies between the two
+  assert.ok(holds(outline(flat), 60, 142.5));
+  assertNone(recorder(look), look, world);
+});
+
+test('a skin that runs past the tip of another counts as outside of it', () => {
+  // The first skin comes along above a wedge with its tip at 0, 20 and goes on past the tip.
+  const wedge = [40, 10, 40, 30, 0, 20], other = [];
+  for (let x = 5; x >= -60; x -= 5) other.push(x, 14);
+  for (let x = -60; x <= 5; x += 5) other.push(x, -40);
+  const {a} = notch(other, 0, wedge, 4, 1, 8, 99);
+  assert.ok(a.at(-2) < 0 && a.at(-2) > -8, `${a}`);
 });
