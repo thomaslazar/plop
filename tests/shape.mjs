@@ -4,7 +4,7 @@ import {describe} from 'node:test';
 import * as body from '../src/body.js';
 import {JAR, RADII, STEP, addBody, step, outline, contacts, spawnY} from '../src/body.js';
 
-// The feel that createWorld makes worlds of. Files like sticky.test.mjs run the tests of other files with their own.
+// The feel that createWorld makes worlds of. Files like gooey.test.mjs run the tests of other files with their own.
 export let feel = 'now';
 export const createWorld = () => body.createWorld(feel);
 // Slimes at rest are not wider than this, times their height.
@@ -144,7 +144,7 @@ export let SEEDS = [1, 2, 3, 4, 5, 6];
 export function runWith(name, ...files) {
   feel = name;
   SEEDS = [1];
-  if (name !== 'sticky') widest = 1.8;
+  widest = 1.8;
   describe(name, async () => { for (const file of files) await import(`./${file}.test.mjs`); });
 }
 
@@ -184,6 +184,27 @@ export function buried(seed, level, count) {
     run(world, 3);
     if (contacts(world).some(pair => pair.includes(a.id) && pair.includes(b.id))) return {world, a, b};
   }
+}
+// Whether a slime gets through between two that nothing can move, `gap` of its diameter apart, with others on top.
+export function passes(level, gap, load, feel) {
+  const world = body.createWorld(feel), r = RADII[level], y = 230, off = RADII[7] + gap * r;
+  const posts = [-off, off].map(x => {
+    const b = addBody(world, 7, JAR.w / 2, y, 0);
+    b.x += x;
+    for (let i = 0; i < b.p.length; i += 2) b.p[i] += x;
+    return {b, x: b.x, p: b.p.slice()};
+  });
+  const slime = addBody(world, level, JAR.w / 2, y - Math.sqrt((RADII[7] + r) ** 2 - off * off) - 2, 0);
+  for (let i = 0; i < seconds(5); i++) {
+    if (i && i % 60 === 0 && i <= 60 * load) spawn(world, 3, JAR.w / 2 + (i % 120 ? 6 : -6), 0);
+    step(world);
+    for (const {b, x, p} of posts) {
+      b.p.set(p); b.v.fill(0);
+      Object.assign(b, {x, y, vx: 0, vy: 0, wide: 0, lean: 0, wideWay: 0, leanWay: 0});
+    }
+    if (slime.y > y + r / 2) return true;
+  }
+  return false;
 }
 const CAP = 250;  // neighbours of a merge or plop never rise faster, units/s
 // Fastest rise of a neighbour (units/s) and the longest way of one of its points in a step, during and after a merge.

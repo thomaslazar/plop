@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, RADII, STEP, createWorld, addBody, step, outline} from '../src/body.js';
-import {box, seconds, run, spawn, pile} from './shape.mjs';
+import {box, seconds, run, spawn, pile, passes} from './shape.mjs';
 
 for (const level of [0, 1, 2, 3, 4]) test(`level ${level} dropped at the wall glides far and stops softly`, () => {
   const world = createWorld(), b = spawn(world, level, 0);
@@ -50,27 +50,6 @@ for (const level of [0, 2, 4, 6, 8]) test(`level ${level} swings slowly and for 
   assert.ok(b.asleep);
 });
 
-// Whether a slime gets through between two that nothing can move, `gap` of its diameter apart, with others on top.
-function passes(level, gap, load) {
-  const world = createWorld(), r = RADII[level], y = 230, off = RADII[7] + gap * r;
-  const posts = [-off, off].map(x => {
-    const b = addBody(world, 7, JAR.w / 2, y, 0);
-    b.x += x;
-    for (let i = 0; i < b.p.length; i += 2) b.p[i] += x;
-    return {b, x: b.x, p: b.p.slice()};
-  });
-  const slime = addBody(world, level, JAR.w / 2, y - Math.sqrt((RADII[7] + r) ** 2 - off * off) - 2, 0);
-  for (let i = 0; i < seconds(5); i++) {
-    if (i && i % 60 === 0 && i <= 60 * load) spawn(world, 3, JAR.w / 2 + (i % 120 ? 6 : -6), 0);
-    step(world);
-    for (const {b, x, p} of posts) {
-      b.p.set(p); b.v.fill(0);
-      Object.assign(b, {x, y, vx: 0, vy: 0, wide: 0, lean: 0, wideWay: 0, leanWay: 0});
-    }
-    if (slime.y > y + r / 2) return true;
-  }
-  return false;
-}
 for (const level of [0, 1, 2, 3, 4]) test(`level ${level} slips through a slightly narrow gap only`, () => {
   assert.ok(passes(level, 0.85, 0), 'a gap of 85%');
   assert.ok(!passes(level, 0.7, 0), 'a gap of 70%');

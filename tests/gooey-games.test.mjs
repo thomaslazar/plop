@@ -1,2 +1,2 @@
 import {runWith} from './shape.mjs';
-runWith('softer', 'plop', 'sleep');
+runWith('gooey', 'plop', 'sleep');

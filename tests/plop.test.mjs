@@ -20,7 +20,7 @@ for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`
 });
 
 // They are too wide to lie side by side: the second one comes down on the first and beside it.
-for (const [x, small] of [[148, 0], [0, 6], [296, 12]]) test(`two of the biggest meet and plop, ${small} small ones`, () => {
+for (const [x, small] of [[148, 0], [0, 6], [296, 12]]) test(`two of the biggest plop, ${small} small ones`, () => {
   const world = createWorld(), next = random(small + 1), biggest = RADII.length - 1;
   for (let i = 0; i < small; i++) { spawn(world, Math.floor(next() * 4), next() * JAR.w); run(world, 0.2); }
   const a = spawn(world, biggest, x);

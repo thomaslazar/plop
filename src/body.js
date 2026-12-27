@@ -21,15 +21,34 @@ const ITERATIONS = 4;
 //   could hang from another
 // stretch: how strongly their skins are drawn out towards each other, in multiples of GRAVITY; moves neither slime
 // glass: share of the sliding along walls and floor that is lost per iteration
-const NOW = {shape: 11, small: 8, sag: 0, pile: 0, glue: 0, pull: 0, stretch: 0, glass: 0};
+// life: seconds that a thread between two parted slimes lasts at most
+// reach: and its greatest length, share of the smaller radius
+// hold: share of their speed past and away from each other that two joined slimes lose per step. Above 0 they stay
+//   joined for as long as they lie next to each other, see bond. Never all, so what hangs sinks
+// drag, brake: slow gliding and rolling on the floor, per second and in units/s²
+// hop: slows rising from the floor or from other slimes, per second
+// tire, crowded: how fast the swing dies down, per second, and that of a slime that touches others
+// slow, brisk: a slime slower than the first lies still, one faster than the second moves, units/s; in between nothing
+//   changes, or a pile would never settle. Low where slimes only creep, or creeping ones would sink into gaps
+const NOW = {shape: 11, small: 8, sag: 0, pile: 0, glue: 0, pull: 0, stretch: 0, glass: 0, life: 0.3, reach: 1.6,
+  hold: 0, drag: 0.8, brake: 350, hop: 2.5, tire: 0.9, crowded: 2.5, slow: 15, brisk: 25};
 const SOFTER = {shape: 3, small: -3, sag: 0.1, pile: 0.08};
 const STICKY = {glue: 0.4, pull: 0.6, stretch: 10, glass: 0.004};
-export const FEELS = {now: NOW, softer: {...NOW, ...SOFTER}, sticky: {...NOW, ...STICKY},
-  both: {...NOW, ...SOFTER, ...STICKY}};
+const BOTH = {...NOW, ...SOFTER, ...STICKY};
+const GOOEY = {...BOTH, stretch: 16, glass: 0.015, life: 1.2, reach: 2.4, hold: 0.25, drag: 4, brake: 600, hop: 25,
+  tire: 3, crowded: 4, slow: 8, brisk: 14};
+const GLUE = {...GOOEY, stretch: 24, glass: 0.025, life: 2, reach: 3.2, hold: 0.4, drag: 7, brake: 900, hop: 40,
+  tire: 4};
+export const FEELS = {now: NOW, both: BOTH, gooey: GOOEY, glue: GLUE};
 const NEAR = 2;         // skins closer than this cling to each other
 const IDLE = 30;        // two slimes that have stayed in place for this many steps do not draw at each other
-const LETGO = 0.3;      // seconds that a thread between two parted slimes lasts at most
-const LONGEST = 1.6;    // and its greatest length, share of the smaller radius
+const CLOSE = 0.6;      // joined slimes this near each other stay joined for good, share of the smaller radius
+const TIRED = 1.5;      // a bond draws for this long in all, in multiples of `life`; it holds on after that
+// Two joined slimes slower than CREEP against each other, units/s, lose this share of it instead of `hold`. What hangs
+// gains more than that from gravity in every step, so only slimes that lie on something come to rest.
+const CREEP = 10;
+const FIRM = 0.8;
+const TOW = 100;        // most that one bond may change the speed of a slime in one step, units/s
 const GRIP = 34;        // the pull while merging, in multiples of GRAVITY / radius: firm, or neighbours flatten a half
 const WOBBLE = 0.6;     // damping ratio of the quick wobble of the skin: lower buzzes longer
 // The slow swing between wide and tall: every hit stretches the rest shape, which then swings back to round.
@@ -38,8 +57,6 @@ const MILD = 50;        // changes of speed up to this in one step are no hit, u
 const MOST = 0.24;      // greatest stretch, share of the radius
 const SWING = 0.9;      // period in seconds, plus SLOWER per unit of radius
 const SLOWER = 0.005;
-const TIRE = 0.9;       // how fast the swing dies down, per second
-const CROWDED = 2.5;    // the same for a slime that touches others
 const EASED = 0.03;     // a slime does not sleep before its swing is this small
 const EDGE = 0.1;       // how firmly an edge returns to its length, per iteration
 export const CORE = 0.6;       // firm core, share of the radius
@@ -52,18 +69,15 @@ const PRESS = 0.5;      // how firmly they are held at that, per iteration
 // Lying flat brings slimes closer above each other. A moving one is kept as far away as a round one, or it would slip
 // through between them.
 const SLIGHT = 20;      // radius of a slime that gets half of `sag` or `pile`
-const SLOW = 15;        // a slime slower than this lies still, units/s
-const BRISK = 25;       // and one faster than this moves; in between nothing changes, or a pile would never settle
 const EASE = 1;         // seconds until one that lies still has sunk in
 const STIR = 0.1;       // seconds until one that moves is held off again
 const PUSH = 0.4;       // but none is moved further than this by it, units per iteration, plus its own speed
 const SETTLE = 40;      // steps after a merge until this holds fully
 const HEAVY = 0.5;      // each point weighs radius ** HEAVY: at 0 small slimes shove big ones around
 const FRICTION = 0.05;  // on walls and floor
-const DRAG = 0.8;       // slows gliding and rolling on the floor, per second
-const ROLL = 4;         // the same on other slimes
-const BRAKE = 350;      // brings both to a stop, units/s²
-const BOUNCE = 2.5;     // slows bouncing on the floor, per second
+const ROLL = 4;         // slows rolling on other slimes, per second
+const BRAKE = 350;      // and brings it to a stop, units/s²
+const BOUNCE = 2.5;     // slows sinking on the floor or other slimes, per second
 const STILL = 10;       // a slime with no point faster than this stays put, units/s
 const DRIFT = 0.8;      // a slime that stays within this distance for CALM steps falls asleep
 const CALM = 30;
@@ -564,10 +578,11 @@ function cling(world) {
       tie.i = nearest(a, tie.x / tie.count, tie.y / tie.count);
       tie.j = nearest(b, tie.x / tie.count, tie.y / tie.count);
       tie.apart = 0;
-    } else if (tie.apart || !(a.asleep && b.asleep)) { tie.apart += STEP; a.tied++; b.tied++; }
+    } else if (tie.apart || !(a.asleep && b.asleep)) tie.apart += STEP;
+    if (tie.apart || feel.hold) { a.tied++; b.tied++; }
   }
   kept = 0;
-  for (const tie of ties) if (!tie.apart || draw(tie, feel)) ties[kept++] = tie;
+  for (const tie of ties) if (feel.hold ? bond(tie, feel) : !tie.apart || draw(tie, feel)) ties[kept++] = tie;
   ties.length = kept;
 }
 
@@ -579,7 +594,7 @@ function glue(a, i, b, g, ties, pair, share) {
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   const dx = x - q[g] - t * ex, dy = y - q[g + 1] - t * ey;
   if (dx * dx + dy * dy > NEAR * NEAR) return;
-  if (!table[pair]) table[pair] = ties.push({a, b, i: 0, j: 0, x: 0, y: 0, count: 0, apart: 0, strength: 1});
+  if (!table[pair]) table[pair] = ties.push({a, b, i: 0, j: 0, x: 0, y: 0, count: 0, apart: 0, drawn: 0, strength: 1});
   const tie = ties[table[pair] - 1], v = a.v, w = b.v, s = 1 - t;
   tie.count++; tie.x += x; tie.y += y;
   let vx = v[i] - s * w[g] - t * w[h], vy = v[i + 1] - s * w[g + 1] - t * w[h + 1];
@@ -607,17 +622,55 @@ function nearest(b, x, y) {
   return i;
 }
 
+// Holds two joined slimes to each other like thick goo: whatever moves them past or away from each other is slowed,
+// however little it is, but never stopped. Returns false once they let go.
+function bond(tie, feel) {
+  const {a, b} = tie;
+  if (a.asleep && b.asleep && !tie.apart) return true;
+  if (tie.count) tie.strength = 1;
+  else if (!draw(tie, feel)) return false;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  let vx = b.vx - a.vx, vy = b.vy - a.vy;
+  // Coming closer is left alone.
+  const near = Math.min(0, (vx * dx + vy * dy) / (dx * dx + dy * dy || 1));
+  vx -= near * dx; vy -= near * dy;
+  const wa = a.light / a.n, wb = b.light / b.n;
+  const speed = Math.sqrt(vx * vx + vy * vy), hold = tie.strength * (speed < CREEP ? FIRM : feel.hold);
+  const share = 1 - (1 - hold) ** (1 / Math.max(a.tied, b.tied));
+  const k = Math.min(share, TOW / (speed || 1)) / (wa + wb);
+  carry(a, k * wa * vx, k * wa * vy);
+  carry(b, -k * wb * vx, -k * wb * vy);
+  return true;
+}
+
+// Changes the speed of a slime as a whole.
+function carry(b, x, y) {
+  const {v, n} = b;
+  for (let i = 0; i < 2 * n; i += 2) { v[i] += x; v[i + 1] += y; }
+  b.vx += x; b.vy += y;
+}
+
 // Draws the two ends of a tie together. Returns false once it lets go. All ties of a slime share its weight.
 function draw(tie, feel) {
   const {a, b, i, j} = tie, x = b.p[j] - a.p[i], y = b.p[j + 1] - a.p[i + 1], d = Math.sqrt(x * x + y * y);
-  tie.strength = (1 - tie.apart / LETGO) * (1 - d / (LONGEST * Math.min(a.r, b.r)));
+  const r = Math.min(a.r, b.r);
+  // Both at once would give a strength above 0 again. Feels without `hold` keep that rare slip, to stay as they were.
+  if (feel.hold && tie.apart >= feel.life && d >= feel.reach * r) return false;
+  // A bond ages only while it is stretched.
+  if (feel.hold && d < CLOSE * r) tie.apart = 0;
+  tie.strength = (1 - tie.apart / feel.life) * (1 - d / (feel.reach * r));
+  // Drawing at skins this near would make them touch, spring back and be drawn again without end.
+  if (feel.hold && d < CLOSE * r / 2) return true;
   // Else ties would keep a resting pile awake.
-  if (a.asleep && b.asleep || Math.min(a.held, b.held) > IDLE) return false;
+  if (a.asleep && b.asleep || Math.min(a.held, b.held) > IDLE) return feel.hold > 0 && tie.strength > 0;
   // Something else at one of the ends has come between the two.
   if (tie.strength <= 0 || a.pressed[i >> 1] || b.pressed[j >> 1]) return false;
   if (!d) return true;
   const small = a.light / a.n > b.light / b.n ? a : b;
-  const unit = tie.strength * GRAVITY * STEP / d;
+  // A bond tires: drawing two slimes together that the pile keeps parting would go on for ever.
+  tie.drawn += STEP;
+  const fresh = feel.hold ? Math.max(0, 1 - tie.drawn / (TIRED * feel.life)) : 1;
+  const unit = fresh * tie.strength * GRAVITY * STEP / d;
   const force = feel.pull * unit * small.n / small.light / Math.max(a.tied, b.tied);
   tug(a, i, x, y, force * a.light, feel.stretch * unit);
   tug(b, j, -x, -y, force * b.light, feel.stretch * unit);
@@ -636,10 +689,11 @@ function tug(b, i, x, y, force, stretch) {
   b.vx += force / n * x; b.vy += force / n * y;
 }
 
-// The gooey threads between slimes that have just parted, for drawing: the ids of the two, a place on the skin of each
-// (ax, ay and bx, by) and the strength from 1 down to 0.
+// The gooey threads between slimes that have parted, for drawing: the ids of the two, a place on the skin of each
+// (ax, ay and bx, by) and the strength from 1 down to 0. With `hold` also the bonds of slimes that touch.
 export function threads(world) {
-  return world.ties.filter(({a, b, apart}) => apart && world.bodies.includes(a) && world.bodies.includes(b))
+  const {ties, bodies, feel} = world;
+  return ties.filter(({a, b, apart}) => (apart || feel.hold) && bodies.includes(a) && bodies.includes(b))
     .map(({a, b, i, j, strength}) => (
       {a: a.id, b: b.id, ax: a.p[i], ay: a.p[i + 1], bx: b.p[j], by: b.p[j + 1], strength}));
 }
@@ -735,7 +789,7 @@ function swing(b, dx, dy) {
   const crowded = b.pressed.includes(1), {sag, pile} = b.feel;
   const flat = b.flat = b.grounded ? (b.floored ? sag : pile) * b.r / (b.r + SLIGHT) : 0;
   if (!b.asleep) {
-    const tire = 1 - 2 * (crowded ? CROWDED : TIRE) * STEP;
+    const tire = 1 - 2 * (crowded ? b.feel.crowded : b.feel.tire) * STEP;
     b.wideWay = (b.wideWay - beat * beat * (b.wide - flat) * STEP) * tire;
     b.leanWay = (b.leanWay - beat * beat * b.lean * STEP) * tire;
     b.wide += b.wideWay * STEP; b.lean += b.leanWay * STEP;
@@ -771,10 +825,10 @@ function finish(b) {
   if (Math.hypot(b.x - b.holdX, b.y - b.holdY) < DRIFT) b.held++;
   else { b.held = 0; b.holdX = b.x; b.holdY = b.y; }
   let calm = (b.calm >= CALM || b.held >= HELD) && fastest < JOLT * JOLT && vx * vx + vy * vy < STILL * STILL * n * n;
-  // While it moves it is held off its neighbours, see SLOW.
+  // While it moves it is held off its neighbours, see EASE.
   const pace = b.grounded ? Math.sqrt(vx * vx + vy * vy) / n : Infinity;
-  if (pace < SLOW) b.ease = Math.min(1, b.ease + STEP / EASE);
-  else if (pace > BRISK) b.ease = Math.max(0, b.ease - STEP / STIR);
+  if (pace < b.feel.slow) b.ease = Math.min(1, b.ease + STEP / EASE);
+  else if (pace > b.feel.brisk) b.ease = Math.max(0, b.ease - STEP / STIR);
   const eased = b.merge || swing(b, vx / n - b.vx, vy / n - b.vy) && (b.ease === 1 || b.held >= HELD || !b.feel.pile);
   if (b.grounded && !b.merge && eased && (calm || fastest < STILL * STILL)) {
     p.set(prev);
@@ -796,9 +850,11 @@ function finish(b) {
     size += x * x + y * y;
   }
   spin /= size;
-  const glide = Math.exp(-(b.floored ? DRAG : ROLL) * STEP) - BRAKE * STEP / (Math.abs(vx) + 1e-9);
+  const {drag, brake, hop} = b.feel;
+  const stop = b.floored ? brake : BRAKE;
+  const glide = Math.exp(-(b.floored ? drag : ROLL) * STEP) - stop * STEP / (Math.abs(vx) + 1e-9);
   const roll = b.grounded ? Math.max(0, glide) : 1;
-  const bounce = b.grounded ? Math.exp(-BOUNCE * STEP) : 1;
+  const bounce = b.grounded ? Math.exp(-(vy < 0 ? hop : BOUNCE) * STEP) : 1;
   const keep = Math.exp(-2 * WOBBLE * Math.sqrt(b.feel.shape * GRAVITY / (b.r + b.feel.small)) * STEP);
   for (let i = 0; i < 2 * n; i += 2) {
     const tx = -spin * (p[i + 1] - b.y), ty = spin * (p[i] - b.x);

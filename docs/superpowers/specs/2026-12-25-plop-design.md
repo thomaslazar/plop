@@ -149,6 +149,14 @@ Numbers here are starting points for tuning.
   1.3 s, and dies down over 2 to 3 s, sooner between others.
 - **Gliding:** there is little friction on walls and floor. A small or medium slime dropped at the wall glides to the
   middle of the jar or beyond and shoves what is in its way.
+- **Less bounce (2026-12-27).** After the second phone test the owner took back the wish for momentum: too bouncy,
+  especially with few slimes in the jar. In the feels `gooey` and `glue` the two points above do not hold. A drop lands
+  with a soft splat and no hop, a slime from the wall oozes out of the corner and stops soon, bumped neighbours are only
+  nudged, and the swing dies down after about one. Falling speed and softness stay. `now` and `both` keep the old
+  behaviour for comparison until the owner picks a feel.
+- **Stickiness.** In `gooey` and `glue`, slimes that touch stay joined by a visible bridge of goo for as long as they lie
+  next to each other. It takes force to part them, a slime oozes slowly down the side of another, and nothing hangs in
+  mid-air for good. Two alike still merge as soon as they touch.
 - **Core:** a circle of about 60% of the radius at the centre. Cores never overlap, which stops slimes from
   passing through each other or tangling under load. Two slimes also press into each other by at most about 16% of
   the smaller radius, so they slip only through gaps of about 80% of their diameter or more.

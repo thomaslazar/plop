@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ellipse, reach, createInside, sway} from '../src/draw.js';
+import {ellipse, reach, createInside, sway, createPainter} from '../src/draw.js';
+import {JAR, RADII, createWorld, addBody} from '../src/body.js';
+import {run} from './shape.mjs';
 
 // An ellipse with the half axes a and b, turned.
 const ring = (a, b, turn = 0, x = 0, y = 0, n = 200) => Array.from({length: n}, (_, i) => {
@@ -48,4 +50,18 @@ test('a steady speed leaves the inside in its place', () => {
   sway(s, [20, 0, 20], 100, 300, 50);
   assert.ok(s.still);
   assert.deepEqual(s.at, [0, 0, 20, 0, 20]);
+});
+
+test('bridges between slimes at rest do not ask to be painted again', () => {
+  // Stands in for the canvas: every call returns something with a method addColorStop.
+  const g = new Proxy({}, {get: (o, name) => o[name] ?? (() => ({addColorStop() {}}))});
+  const painter = createPainter({getContext: () => g}), world = createWorld('gooey');
+  for (const [level, x] of [[4, 60], [2, 115], [5, 180]]) addBody(world, level, x, JAR.h - RADII[level], 0);
+  painter.fit(375, 500, 2);
+  const paint = steps => painter.paint({world, hand: {level: 0, x: 100}, droplets: []}, steps);
+  run(world, 5);
+  assert.equal(paint(1), true);  // they still grow
+  for (let i = 0; i < 600; i++) paint(2);
+  assert.equal(paint(2), false);
+  assert.equal(paint(0), false);
 });
