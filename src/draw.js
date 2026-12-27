@@ -14,9 +14,10 @@ const SWAY = 18;         // how fast what is inside swings, radians/s
 const CALM = 4.5;        // how fast that dies down, per second
 const SLOSH = 0.25;      // furthest the inside gets from its place, share of the radius
 const FADE = 10;         // steps in which a thread appears, or goes once its slimes have let go
-const FOOT = 0.9;        // half the width of a bridge where it leaves a slime, share of the smaller radius
-const BULGE = 0.6;       // how thick it stays in the middle while the slimes touch, share of that
-const MELT = 0.3;        // how far the colours of a bridge reach into the slimes, share of the smaller radius
+const TOUCHING = 2.5;    // skins closer than this count as touching, in jar units
+const MOUTH = 0.6;       // how far apart the skins are where the goo in a notch ends, share of the smaller radius
+const WAIST = 0.75;      // how thick a thread is in the middle at first, share of its ends
+export const GOOS = ['melt', 'web', 'strings'];  // looks of the goo to choose from, the usual one first
 const TOPLEFT = -2.23;   // direction of the highlight
 const TAU = 2 * Math.PI;
 
@@ -33,6 +34,7 @@ const css = (c, a) => `rgba(${c.map(Math.round)},${a})`;
 const TONES = HUES.map((h, i) => [[98, 80], [90, 66], [80, 53], [100, 91], [80, 47]]
   .map(([s, l]) => rgb(h, s, l * (DEEP[i] ?? 1))));
 const INK = HUES.map(h => css(rgb(h, 60, 17), 1)), CHEEK = HUES.map(h => css(rgb((h + 348) % 360, 95, 52), 0.45));
+const SKIN = TONES.map(t => css(t[4], 0.75)), RIM = TONES.map(t => css(t[3], 0.6));
 const mix = (a, b, t) => a.map((c, i) => c.map((v, k) => v + t * (b[i][k] - v)));
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
@@ -41,12 +43,14 @@ const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t
 // radius 1. A circle of radius r gives [r, 0, r].
 export function ellipse(p, x, y) {
   let area = 0, xx = 0, xy = 0, yy = 0;
-  for (let i = 0, h = p.length - 2; i < p.length; h = i, i += 2) {
-    const ax = p[h] - x, ay = p[h + 1] - y, bx = p[i] - x, by = p[i + 1] - y, c = ax * by - bx * ay;
+  let ax = p[p.length - 2] - x, ay = p[p.length - 1] - y;
+  for (let i = 0; i < p.length; i += 2) {
+    const bx = p[i] - x, by = p[i + 1] - y, c = ax * by - bx * ay;
     area += c / 2;
     xx += c * (ax * ax + ax * bx + bx * bx) / 12;
     yy += c * (ay * ay + ay * by + by * by) / 12;
     xy += c * (2 * ax * ay + ax * by + bx * ay + 2 * bx * by) / 24;
+    ax = bx; ay = by;
   }
   xx *= 4 / area; xy *= 4 / area; yy *= 4 / area;
   // The square root of the matrix.
@@ -56,12 +60,99 @@ export function ellipse(p, x, y) {
 
 // How far it is from x, y inside an outline to its skin in the direction dx, dy (of length 1), at most `most`.
 export function reach(p, x, y, dx, dy, most = Infinity) {
-  for (let i = 0, h = p.length - 2; i < p.length; h = i, i += 2) {
-    const ax = p[h] - x, ay = p[h + 1] - y, ex = p[i] - p[h], ey = p[i + 1] - p[h + 1], c = dx * ey - dy * ex;
-    const u = (ax * dy - ay * dx) / c, d = (ax * ey - ay * ex) / c;
-    if (u >= 0 && u <= 1 && d > 0 && d < most) most = d;
+  // Only edges with their ends on different sides of the line count.
+  let ax = p[p.length - 2] - x, ay = p[p.length - 1] - y, a = ax * dy - ay * dx;
+  for (let i = 0; i < p.length; i += 2) {
+    const bx = p[i] - x, by = p[i + 1] - y, b = bx * dy - by * dx;
+    if (a <= 0 !== b <= 0) {
+      const u = a / (a - b), d = (ax + u * (bx - ax)) * dx + (ay + u * (by - ay)) * dy;
+      if (d > 0 && d < most) most = d;
+    }
+    ax = bx; ay = by; a = b;
   }
   return most;
+}
+
+// The point of an outline nearest to x, y, as its place in the array.
+function closest(p, x, y) {
+  let best = Infinity, i = 0;
+  for (let k = 0; k < p.length; k += 2) {
+    const d = (p[k] - x) ** 2 + (p[k + 1] - y) ** 2;
+    if (d < best) { best = d; i = k; }
+  }
+  return i;
+}
+
+// Finds the place on the two edges at point j of an outline that is nearest to x, y. The results are in these: the
+// place, how far away it is (below 0 inside) and the direction of the outline there.
+let footX, footY, footGap, footDx, footDy;
+function findFoot(x, y, q, j) {
+  const m = q.length;
+  let best = Infinity;
+  for (let e = 0, h = (j || m) - 2; e < 2; e++, h = j) {
+    const k = h + 2 < m ? h + 2 : 0, ex = q[k] - q[h], ey = q[k + 1] - q[h + 1], long = ex * ex + ey * ey || 1;
+    let t = ((x - q[h]) * ex + (y - q[h + 1]) * ey) / long;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = x - q[h] - t * ex, dy = y - q[h + 1] - t * ey, d = dx * dx + dy * dy;
+    if (d >= best) continue;
+    const l = Math.sqrt(long);
+    best = d;
+    footX = x - dx; footY = y - dy; footDx = ex / l; footDy = ey / l;
+    footGap = ex * dy - ey * dx > 0 ? -Math.sqrt(d) : Math.sqrt(d);
+  }
+}
+
+// Follows the skins of two slimes from where they are closest, points i and j, one way round until they are `wide`
+// apart, or for `most` from where they part. Returns both skins up to there as flat x, y (a and b, which end with the
+// feet of the goo), the directions back along them, the place where they part, how far apart the feet are, and the line
+// between the two for as long as they touch.
+export function notch(p, i, q, j, way, wide, most) {
+  const m = p.length, n = q.length, line = [];
+  let x = p[i], y = p[i + 1];
+  findFoot(x, y, q, j);
+  let fx = footX, fy = footY, gap = footGap, long = 0, endX = (x + fx) / 2, endY = (y + fy) / 2;
+  const a = [x, y], b = [fx, fy];
+  for (let left = m / 4; ; left--) {
+    if (gap <= TOUCHING) line.push(endX, endY);
+    i = (i + 2 * way + m) % m;
+    const nx = p[i], ny = p[i + 1], ex = nx - x, ey = ny - y, l = Math.sqrt(ex * ex + ey * ey) || 1;
+    for (let d = (q[j] - nx) ** 2 + (q[j + 1] - ny) ** 2; ;) {
+      const k = (j - 2 * way + n) % n, next = (q[k] - nx) ** 2 + (q[k + 1] - ny) ** 2;
+      if (next >= d) break;
+      j = k; d = next;
+    }
+    findFoot(nx, ny, q, j);
+    const next = footGap, gx = footX - fx, gy = footY - fy;
+    // Between two points, so that the goo moves evenly.
+    let t = Math.min(1, (most - long) / l);
+    if (next > wide) t = Math.min(t, Math.max(0, (wide - gap) / (next - gap)));
+    a.push(x + t * ex, y + t * ey); b.push(fx + t * gx, fy + t * gy);
+    if (t < 1 || left <= 0) {
+      const back = [-ex / l, -ey / l, way * footDx, way * footDy], open = gap + t * (next - gap);
+      return {a, b, back, endX, endY, open, line};
+    }
+    if (next <= TOUCHING) { endX = (nx + footX) / 2; endY = (ny + footY) / 2; }
+    else if (gap > TOUCHING) long += l;
+    else {
+      const u = (TOUCHING - gap) / (next - gap);
+      long += l * (1 - u);
+      line.push(endX = (x + fx + u * (ex + gx)) / 2, endY = (y + fy + u * (ey + gy)) / 2);
+    }
+    x = nx; y = ny; fx += gx; fy += gy; gap = next;
+  }
+}
+
+// The points of an outline from i on, one way round, for a length of `long`.
+function along(p, i, way, long) {
+  const out = [p[i], p[i + 1]];
+  for (let left = p.length / 4; left > 0; left--) {
+    const k = (i + 2 * way + p.length) % p.length, ex = p[k] - p[i], ey = p[k + 1] - p[i + 1];
+    const l = Math.hypot(ex, ey) || 1, t = Math.min(1, long / l);
+    out.push(p[i] + t * ex, p[i + 1] + t * ey);
+    if (t < 1) break;
+    long -= l; i = k;
+  }
+  return out;
 }
 
 // What is inside a slime: `at` holds how far it is from its place and its ellipse, which swing after those of the skin.
@@ -89,9 +180,9 @@ export function sway(s, m, vx, vy, steps) {
 export function createPainter(canvas) {
   const g = canvas.getContext('2d', {alpha: false});
   const view = {scale: 1, x: 0, y: 0, ratio: 1};  // CSS pixels per jar unit, and where the rim starts
-  const light = TONES.map(gradient), blends = [];
+  const light = TONES.map(gradient), blends = [], seams = [];
   const round = RADII.map((_, level) => { const b = {}; setSize(b, level); return b.rest; });
-  let page, world = null, insides = new Map(), strands = new Map();
+  let page, world = null, insides = new Map(), strands = new Map(), byId;
 
   // For a circle of radius 1: it is stretched to the slime when painted.
   function gradient([inner, body, edge]) {
@@ -119,37 +210,41 @@ export function createPainter(canvas) {
   }
 
   // Paints everything, `steps` physics steps after the last time. Returns whether something inside still moves.
-  function paint({world: now, hand, droplets}, steps) {
+  function paint({world: now, hand, droplets, look = GOOS[0]}, steps) {
     if (now !== world) { world = now; insides = new Map(); strands = new Map(); }
-    const {bodies} = world, ids = new Set(bodies.map(b => b.id));
-    for (const id of insides.keys()) if (!ids.has(id)) insides.delete(id);
+    const {bodies} = world;
+    byId = new Map(bodies.map(b => [b.id, b]));
+    for (const id of insides.keys()) if (!byId.has(id)) insides.delete(id);
     let moving = false;
     for (const b of bodies) moving = follow(b, steps) || moving;
     const growing = spin(steps);
 
-    const {scale, ratio, x, y} = view;
     base();
     g.fillStyle = page;
     g.fillRect(0, 0, canvas.width, canvas.height);
-    g.setTransform(scale * ratio, 0, 0, scale * ratio, x * ratio, y * ratio);
+    toJar();
     g.lineCap = g.lineJoin = 'round';
     jar();
-    const {hold} = world.feel;
-    if (!hold) for (const t of strands.values()) thread(t);
+    for (const t of strands.values()) web(t, look);
     for (const b of bodies) slime(b);
-    if (hold) for (const t of strands.values()) bridge(t);
+    if (look === 'melt') for (const t of strands.values()) melted(t);
     for (const b of bodies) faces(b);
     splash(droplets);
     hanging(hand);
     return moving || growing;
   }
   const base = () => g.setTransform(1, 0, 0, 1, 0, 0);
+  // Back to jar units. Cheaper than save and restore.
+  const toJar = () => {
+    const {scale, ratio, x, y} = view;
+    g.setTransform(scale * ratio, 0, 0, scale * ratio, x * ratio, y * ratio);
+  };
 
   function follow(b, steps) {
-    const m = ellipse(outline(b), b.x, b.y);
     let s = insides.get(b.id);
+    if (s?.still && b.asleep && !s.from) return false;
+    const m = ellipse(outline(b), b.x, b.y);
     if (!s) insides.set(b.id, s = createInside(b.level, b.vx, b.vy, m));
-    if (s.still && b.asleep && !s.from) return false;
     sway(s, m, b.vx, b.vy, steps);
     if (!b.merge) s.old = null;
     if (s.from) {
@@ -199,10 +294,9 @@ export function createPainter(canvas) {
 
   // Fills the current path with a gradient for a circle of radius 1, stretched by m round x, y.
   function shine(paint, x, y, [xx, xy, yy]) {
-    g.save();
     g.transform(xx, xy, xy, yy, x, y);
     g.fillStyle = paint; g.fill();
-    g.restore();
+    toJar();
   }
 
   function dot(x, y, rx, ry = rx, turn = 0) {
@@ -243,13 +337,14 @@ export function createPainter(canvas) {
 
   // The goo itself, x, y being where its light is. `more` may paint on it before the rim.
   function goo(p, x, y, r, m, tones, more) {
+    const known = TONES.indexOf(tones);
     skin(p);
-    shine(light[TONES.indexOf(tones)] ?? gradient(tones), x, y, m);
+    shine(light[known] ?? gradient(tones), x, y, m);
     more?.();
-    g.strokeStyle = css(tones[4], 0.75); g.lineWidth = Math.max(0.7, 0.03 * r);
+    g.strokeStyle = SKIN[known] ?? css(tones[4], 0.75); g.lineWidth = Math.max(0.7, 0.03 * r);
     g.stroke();
     skin(inset(p, 0.075 * r));
-    g.strokeStyle = css(tones[3], 0.6); g.lineWidth = 0.085 * r;
+    g.strokeStyle = RIM[known] ?? css(tones[3], 0.6); g.lineWidth = 0.085 * r;
     g.stroke();
   }
 
@@ -262,7 +357,9 @@ export function createPainter(canvas) {
     for (let i = r < 20 ? 2 : 0; i < 5; i++) {
       const u = 0.65 * Math.sin(2.4 * i + 1.7 * id), v = 0.7 - (0.23 * i + 0.37 * id) % 1 * 1.3;
       let dx = lx + xx * u + xy * v, dy = ly + xy * u + yy * v;
-      const d = Math.hypot(dx, dy) || 1, k = Math.min(1, 0.8 * reach(p, x, y, dx / d, dy / d, most) / d);
+      const d = Math.hypot(dx, dy) || 1;
+      // The core of a slime reaches to 0.6 r, so what lies further in needs no look at the skin.
+      const k = !most && d < 0.45 * r ? 1 : Math.min(1, 0.8 * reach(p, x, y, dx / d, dy / d, most) / d);
       dot(x + k * dx, y + k * dy, r * (0.03 + 0.012 * i));
     }
     g.fillStyle = 'rgba(255,255,255,.4)'; g.fill();
@@ -281,102 +378,197 @@ export function createPainter(canvas) {
     g.globalAlpha = 1;
   }
 
-  // Keeps the threads to draw, and returns whether any still grows or fades. Skins that part often touch again for a
-  // step, and many threads last no longer than that: each comes and goes slowly, so that none flickers. Ends are kept
-  // from the centres, as slimes move on.
+  // Keeps the pairs with goo between them, and returns whether any still grows or fades. Skins that part often touch
+  // again for a step, and many pairs last no longer than that: each comes and goes slowly, so that none flickers. Ends
+  // are kept from the centres, as slimes move on.
   function spin(steps) {
     let growing = false;
     for (const t of threads(world)) {
-      const p = body(t.a), q = body(t.b), key = `${t.a} ${t.b}`;
-      strands.set(key, {p, q, ax: t.ax - p.x, ay: t.ay - p.y, bx: t.bx - q.x, by: t.by - q.y, strength: t.strength,
-        shown: strands.get(key)?.shown ?? 0, fresh: true});
+      // The physics may name the two in either order.
+      const [a, b, ax, ay, bx, by] = t.a < t.b
+        ? [t.a, t.b, t.ax, t.ay, t.bx, t.by] : [t.b, t.a, t.bx, t.by, t.ax, t.ay];
+      const p = byId.get(a), q = byId.get(b), key = `${a} ${b}`;
+      strands.set(key, {p, q, ax: ax - p.x, ay: ay - p.y, bx: bx - q.x, by: by - q.y, strength: t.strength,
+        shown: strands.get(key)?.shown ?? 0, fresh: true, snapped: false});
     }
     for (const [key, t] of strands) {
       t.shown = Math.min(1, t.shown + (t.fresh ? steps : -steps) / FADE);
-      if (t.shown < 0 || t.p.merge || t.q.merge || body(t.p.id) !== t.p || body(t.q.id) !== t.q) strands.delete(key);
+      const {p, q} = t;
+      if (t.shown < 0 || p.merge || q.merge || byId.get(p.id) !== p || byId.get(q.id) !== q) strands.delete(key);
       else if (t.shown < 1 || !t.fresh) growing = true;
+      t.snapped = !t.fresh;
       t.fresh = false;
     }
     return growing;
   }
-  const body = id => world.bodies.find(b => b.id === id);
 
-  // A gooey neck between two slimes that have just parted, thinner the weaker it is. Its ends are hidden behind them.
-  function thread({p, q, ax, ay, bx, by, strength, shown}) {
-    ax += p.x; ay += p.y; bx += q.x; by += q.y;
-    const d = Math.hypot(bx - ax, by - ay) || 1, wide = 0.25 * shown * Math.min(p.r, q.r);  // half as wide as the ends
-    // The two corners inside a slime, on both sides of the way from its centre to the place on its skin.
-    const root = (o, x, y) => {
-      const d = Math.hypot(x - o.x, y - o.y) || 1, c = wide * (x - o.x) / d, s = wide * (y - o.y) / d;
-      return [x - c - s, y - s + c, x - c + s, y - s - c];
-    };
-    const [x1, y1, x2, y2] = root(p, ax, ay), [x3, y3, x4, y4] = root(q, bx, by), mx = (ax + bx) / 2;
-    const my = (ay + by) / 2, half = wide * strength * strength, nx = -(by - ay) / d * half, ny = (bx - ax) / d * half;
-    const paint = g.createLinearGradient(ax, ay, bx, by);
-    paint.addColorStop(0, css(insides.get(p.id).tones[1], 0.9));
-    paint.addColorStop(1, css(insides.get(q.id).tones[1], 0.9));
-    g.beginPath();
-    g.moveTo(x1, y1);
-    g.quadraticCurveTo(mx + nx, my + ny, x4, y4);
-    g.lineTo(x3, y3);
-    g.quadraticCurveTo(mx - nx, my - ny, x2, y2);
-    g.closePath();
-    g.fillStyle = paint; g.fill();
+  // Whether a slime other than p and q lies at x, y.
+  function taken(p, q, x, y) {
+    for (const b of world.bodies) {
+      const dx = x - b.x, dy = y - b.y, d = dx * dx + dy * dy;
+      if (d > 3 * b.r * b.r || b === p || b === q) continue;
+      const l = Math.sqrt(d) || 1;
+      if (reach(outline(b), b.x, b.y, dx / l, dy / l) > l) return true;
+    }
+    return false;
   }
 
-  // The goo that joins two slimes for as long as they lie next to each other: it fills the corners where they touch and
-  // gets thinner in the middle when they are pulled apart. It lies over their skins and fades into both, so that they
-  // look grown together.
-  function bridge({p, q, ax, ay, bx, by, strength, shown}) {
-    const r = Math.min(p.r, q.r), k = BULGE * strength * strength;
-    const [x1, y1, x2, y2] = feet(p, ax, ay, shown * r), [x3, y3, x4, y4] = feet(q, bx, by, shown * r);
-    const x = (x1 + x2 + x3 + x4) / 4, y = (y1 + y2 + y3 + y4) / 4;
+  // The goo between two slimes, all of it behind them: it fills the notches on both sides of the place where they
+  // touch, and is drawn out to a thread when they part. Sets `seam` for `melted`.
+  function web(t, look) {
+    const {p, q, strength, shown, snapped} = t, r = Math.min(p.r, q.r), P = outline(p), Q = outline(q);
+    t.seam = null;
+    if (!shown) return;
+    const i = closest(P, p.x + t.ax, p.y + t.ay), j = closest(Q, q.x + t.bx, q.y + t.by);
+    const ax = P[i], ay = P[i + 1], bx = Q[j], by = Q[j + 1], dx = bx - ax, dy = by - ay;
+    findFoot(ax, ay, Q, j);
+    const gap = Math.max(0, footGap), touching = gap <= TOUCHING;
+    if (!touching) for (const k of [0.25, 0.5, 0.75]) if (taken(p, q, ax + k * dx, ay + k * dy)) return;
+    const size = shown * (look === 'strings' ? 0.6 : 1) * r, apart = smooth(gap / (0.4 * r));
+    const side = (way, k) => {
+      const s = notch(P, i, Q, j, way, gap + MOUTH * k * size, size * k * (0.4 + 0.5 * strength));
+      if (touching) return s;
+      // Further apart, all of the second skin is nearest to its tip, so the goo needs a foot of its own there.
+      const [x, y] = s.b.slice(-2), own = along(Q, j, -way, size * k * (0.2 + 0.4 * strength)), n = own.length;
+      own[n - 2] = x + apart * (own[n - 2] - x); own[n - 1] = y + apart * (own[n - 1] - y);
+      s.b = own;
+      return s;
+    };
+    const one = side(1, 1), two = side(-1, 1);
+    let ux = touching ? q.x - p.x : dx, uy = touching ? q.y - p.y : dy;
+    const d = Math.hypot(ux, uy) || 1, x = (ax + bx) / 2, y = (ay + by) / 2, way = Math.max(0.3 * r, gap / 2);
+    ux /= d; uy /= d;
     // The colours change straight across it.
-    let ux = y1 - y2 + y4 - y3, uy = x2 - x1 + x3 - x4;
-    const l = Math.hypot(ux, uy) || 1, far = Math.abs((x3 + x4 - x1 - x2) * ux + (y3 + y4 - y1 - y2) * uy) / l / 4;
-    const way = far + MELT * r, turn = (q.x - p.x) * ux + (q.y - p.y) * uy < 0 ? -way : way;
-    ux *= turn / l; uy *= turn / l;
-    const side = (fromX, fromY, toX, toY) =>
-      g.quadraticCurveTo(x + k * ((fromX + toX) / 2 - x), y + k * ((fromY + toY) / 2 - y), toX, toY);
-    // It goes on into the slime to where the colour has faded out, or its end would show.
-    const end = (ax, ay, bx, by, dx, dy) => {
-      g.lineTo(ax + dx + 0.2 * (bx - ax), ay + dy + 0.2 * (by - ay));
-      g.lineTo(bx + dx + 0.2 * (ax - bx), by + dy + 0.2 * (ay - by));
-      g.lineTo(bx, by);
+    const paint = (tone, wide) => {
+      const colour = blend(p, q, tone);
+      g.transform(way * ux, way * uy, -way * uy, way * ux, x, y);
+      if (wide) { g.strokeStyle = colour; g.lineWidth = wide / way; g.stroke(); }
+      else { g.fillStyle = colour; g.fill(); }
+      toJar();
     };
-    const mx = ux * MELT * r / way, my = uy * MELT * r / way;
+    const edge = Math.max(0.7, 0.03 * r);
+    if (snapped && gap > 0.3 * r) {  // two tips that draw back
+      const l = 0.45 * shown * shown;
+      const tip = (s, o, x0, y0, lx, ly) => {
+        const cx = x0 + 0.3 * lx, cy = y0 + 0.3 * ly;
+        g.moveTo(s.at(-2), s.at(-1));
+        g.quadraticCurveTo(cx, cy, x0 + lx, y0 + ly); g.quadraticCurveTo(cx, cy, o.at(-2), o.at(-1));
+      };
+      g.beginPath();
+      tip(one.a, two.a, ax, ay, l * dx, l * dy); tip(one.b, two.b, bx, by, -l * dx, -l * dy);
+      paint(1); paint(4, edge);
+      return;
+    }
+    // Close together an edge leaves both skins smoothly, drawn out it has a waist.
+    const rim = ({a, b, back, endX, endY}) => {
+      const x0 = a[a.length - 2], y0 = a[a.length - 1], x3 = b[b.length - 2], y3 = b[b.length - 1];
+      const h = 0.4 * Math.hypot(x0 - endX, y0 - endY), k = 0.4 * Math.hypot(x3 - endX, y3 - endY);
+      let x1 = x0 + h * back[0], y1 = y0 + h * back[1], x2 = x3 + k * back[2], y2 = y3 + k * back[3];
+      if (apart) {
+        const wide = (ux * (y0 + y3 - 2 * y) - uy * (x0 + x3 - 2 * x)) / 2, c = (4 * WAIST * strength - 1) / 3 * wide;
+        x1 += apart * (ax + 0.4 * dx - c * uy - x1); y1 += apart * (ay + 0.4 * dy + c * ux - y1);
+        x2 += apart * (ax + 0.6 * dx - c * uy - x2); y2 += apart * (ay + 0.6 * dy + c * ux - y2);
+      }
+      return [x0, y0, x1, y1, x2, y2, x3, y3];
+    };
+    const e = rim(one), f = rim(two), back = s => {
+      for (let k = s.length - 4; k >= 0; k -= 2) g.lineTo(s[k], s[k + 1]);
+    };
+    const on = s => { for (let k = 0; k < s.length; k += 2) g.lineTo(s[k], s[k + 1]); };
     g.beginPath();
-    g.moveTo(x1, y1); side(x1, y1, x4, y4);
-    end(x4, y4, x3, y3, mx, my);
-    side(x3, y3, x2, y2);
-    end(x2, y2, x1, y1, -mx, -my);
-    g.save();
-    g.transform(ux, uy, -uy, ux, x, y);
-    g.fillStyle = blend(insides.get(p.id).tones, insides.get(q.id).tones, MELT * r / way); g.fill();
-    g.restore();
+    g.moveTo(e[0], e[1]); g.bezierCurveTo(e[2], e[3], e[4], e[5], e[6], e[7]);
+    // Back along the skins and not through the slimes: they are see-through.
+    back(one.b); on(two.b);
+    g.bezierCurveTo(f[4], f[5], f[2], f[3], f[0], f[1]);
+    back(two.a); on(one.a);
+    paint(1);
+    g.beginPath();
+    g.moveTo(e[0], e[1]); g.bezierCurveTo(e[2], e[3], e[4], e[5], e[6], e[7]);
+    g.moveTo(f[0], f[1]); g.bezierCurveTo(f[2], f[3], f[4], f[5], f[6], f[7]);
+    paint(4, edge);
+    if (look === 'strings') strings(side, one, two, r, paint);
+    if (look === 'melt' && touching) {
+      const s = t.seam = [];
+      for (let k = two.line.length - 2; k > 0; k -= 2) s.push(two.line[k], two.line[k + 1]);
+      s.push(...one.line);
+    }
   }
 
-  // From one colour to the other between x = -1 and 1, stretched like `gradient`. Only those of slimes that are still
-  // changing their colour are made anew. `melt` is the share that lies in each slime: a long one fades out only there.
-  function blend(from, to, melt) {
-    const i = TONES.indexOf(from), j = TONES.indexOf(to), known = i >= 0 && j >= 0;
-    const fade = Math.max(1, Math.min(6, Math.round(13 * melt))), key = (i * TONES.length + j) * 7 + fade;
+  // Thin strings across a notch that is wide open, which hang through and are thinner the longer they are.
+  function strings(side, one, two, r, paint) {
+    const drops = [];
+    let wide = 0;
+    g.beginPath();
+    for (const way of [1, -1]) {
+      const near = way > 0 ? one : two, {a, b} = near;
+      // Where the goo itself is not in the open, strings are not either.
+      if (near.open < 0.3 * r || taken(null, null, (a.at(-2) + b.at(-2)) / 2, (a.at(-1) + b.at(-1)) / 2)) continue;
+      for (const k of [1.9, 3]) {
+        const {a, b, open} = side(way, k), x0 = a.at(-2), y0 = a.at(-1), x1 = b.at(-2), y1 = b.at(-1);
+        const sag = 0.16 * open, x = (x0 + x1) / 2, y = (y0 + y1) / 2 + sag;
+        if (open < Math.max(5, 0.35 * r) || y > JAR.h - 0.2 * r) break;
+        const free = t => !taken(null, null, x0 + t * (x1 - x0), y0 + t * (y1 - y0) + 4 * t * (1 - t) * sag);
+        if (!free(0.5) || !free(0.25) || !free(0.75)) break;
+        g.moveTo(x0, y0); g.quadraticCurveTo(x, y + sag, x1, y1);
+        wide = Math.max(wide, Math.min(0.16 * r, 0.09 * r * r / open));
+        if (k > 2) drops.push([x, y]);
+      }
+    }
+    if (!wide) return;
+    wide = Math.max(1.4, wide);
+    paint(4, wide); paint(1, 0.6 * wide);
+    if (!drops.length) return;
+    g.beginPath();
+    for (const [x, y] of drops) dot(x, y + 0.05 * r, 0.075 * r, 0.1 * r);
+    paint(1); paint(4, 0.7);
+  }
+
+  // From one colour to the other between x = -1 and 1, stretched like `gradient`. In the middle lies the hue between
+  // the two: a plain mix of, say, green and red is mud. Only those of slimes that are still changing their colour are
+  // made anew.
+  function blend(p, q, tone) {
+    const from = insides.get(p.id).tones, to = insides.get(q.id).tones;
+    const known = from === TONES[p.level] && to === TONES[q.level];
+    const key = (p.level * TONES.length + q.level) * 5 + tone;
     if (known && blends[key]) return blends[key];
+    if (known && p.level === q.level) return blends[key] = css(from[tone], 1);
     const f = g.createLinearGradient(-1, 0, 1, 0);
-    f.addColorStop(0, css(from[1], 0)); f.addColorStop(fade / 20, css(from[1], 0.95));
-    f.addColorStop(1 - fade / 20, css(to[1], 0.95)); f.addColorStop(1, css(to[1], 0));
+    f.addColorStop(0, css(from[tone], 1)); f.addColorStop(0.5, css(middle(p, q, [88, 82, 66, 93, 66][tone]), 1));
+    f.addColorStop(1, css(to[tone], 1));
     if (known) blends[key] = f;
     return f;
   }
+  const middle = (p, q, light) => {
+    const a = HUES[p.level], way = (HUES[q.level] - a + 540) % 360 - 180;
+    return rgb((a + way / 2 + 360) % 360, 80, light);
+  };
 
-  // Two places on the skin of a slime, `wide` to both sides of the one at x, y from its centre.
-  function feet(o, x, y, wide) {
-    const out = outline(o), a = Math.atan2(y, x), turn = Math.min(1.1, FOOT * wide / o.r);
-    return [1, -1].flatMap(side => {
-      const c = Math.cos(a + side * turn), s = Math.sin(a + side * turn);
-      const d = 0.97 * reach(out, o.x, o.y, c, s, 3 * o.r);
-      return [o.x + d * c, o.y + d * s];
-    });
+  // The bright wet line that two touching slimes share in place of their outlines; it runs out into them at its ends.
+  const far = [], seam = [];  // the same arrays every time
+  function melted({p, q, seam: s, shown}) {
+    if (!s) return;
+    // A third slime can only press in from the ends.
+    let from = 0, to = s.length;
+    while (from < to && taken(p, q, s[from], s[from + 1])) from += 2;
+    while (from < to && taken(p, q, s[to - 2], s[to - 1])) to -= 2;
+    if (to - from < 6) return;
+    far[from] = 0;
+    for (let k = from + 2; k < to; k += 2) far[k] = far[k - 2] + Math.hypot(s[k] - s[k - 2], s[k + 1] - s[k - 1]);
+    const long = far[to - 2], m = 2 * (to - from);
+    // Never so wide that it reaches the highlight of the smaller one.
+    const wide = shown * Math.min(0.5 + 0.017 * (p.r + q.r), 0.09 * Math.min(p.r, q.r), 0.15 * long);
+    seam.length = m;
+    for (let k = from, i = 0; k < to; k += 2, i += 2) {
+      const h = k > from ? k - 2 : k, j = k < to - 2 ? k + 2 : k, ex = s[j] - s[h], ey = s[j + 1] - s[h + 1];
+      const w = wide * Math.min(1, 4 * Math.min(far[k], long - far[k]) / long) / (Math.hypot(ex, ey) || 1);
+      seam[i] = s[k] - w * ey; seam[i + 1] = s[k + 1] + w * ex;
+      seam[m - i - 2] = s[k] + w * ey; seam[m - i - 1] = s[k + 1] - w * ex;
+    }
+    // Straight pieces: it is so thin that no corner shows.
+    g.beginPath();
+    g.moveTo(seam[0], seam[1]);
+    for (let k = 2; k < m; k += 2) g.lineTo(seam[k], seam[k + 1]);
+    g.fillStyle = seams[p.level * TONES.length + q.level] ??= css(middle(p, q, 91), 1); g.fill();
   }
 
   // The two old faces until they meet, then the new one, which grows to its size.

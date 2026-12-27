@@ -1,12 +1,12 @@
 // The feel test: one plain jar with dropping, merging and a speed readout. No score, no losing, no saving yet.
 
 import {JAR, RADII, STEP, FEELS, createWorld, addBody, step, contacts, startMerge, spawnY} from './body.js';
-import {createPainter} from './draw.js';
+import {GOOS, createPainter} from './draw.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 
-const VERSION = '0.1.3';               // of the prototype; raise it with every deployment
+const VERSION = '0.1.4';               // of the prototype; raise it with every deployment
 const SPEED = 600;                     // downward speed of a released slime, units/s
 const WEIGHTS = [30, 25, 20, 15, 10];  // how often levels 0 to 4 drop, in percent
 const FULL = 40;                       // slimes in a filled jar
@@ -34,9 +34,13 @@ function pick(next) {
 }
 
 // Storage may be blocked.
-let feel = 'now';
-try { feel = localStorage.getItem('plop-feel') ?? feel; } catch {}
-if (!Object.hasOwn(FEELS, feel)) feel = 'now';
+const stored = (key, names, other) => {
+  try { const name = localStorage.getItem(key); if (names.includes(name)) return name; } catch {}
+  return other;
+};
+const store = (key, name) => { try { localStorage.setItem(key, name); } catch {} };
+const after = (names, name) => names[(names.indexOf(name) + 1) % names.length];
+let feel = stored('plop-feel', Object.keys(FEELS), 'glue'), goo = stored('plop-goo', GOOS, GOOS[0]);
 export let world = createWorld(feel);  // exported for checks with tools/shot.mjs
 const hand = {level: pick(draw), x: JAR.w / 2};
 let droplets = [], merging = true, filling = false, wait = 0;
@@ -82,7 +86,7 @@ function fit() {
   paint(0);  // a resized canvas is empty
 }
 
-function paint(steps) { stale = painter.paint({world, hand, droplets}, steps); }
+function paint(steps) { stale = painter.paint({world, hand, droplets, look: goo}, steps); }
 
 /* ---------- readout ---------- */
 // Counted since the last press of a button and only while slimes move (see speed.js), because Safari's clock is too
@@ -134,12 +138,19 @@ $('reset').addEventListener('click', newRound);
 $('fill').addEventListener('click', () => { merging = false; filling = true; wait = 0; restart(); });
 const showFeel = () => { $('feel').textContent = `Feel: ${feel}`; };
 $('feel').addEventListener('click', () => {
-  const names = Object.keys(FEELS);
-  feel = names[(names.indexOf(feel) + 1) % names.length];
-  try { localStorage.setItem('plop-feel', feel); } catch {}
+  feel = after(Object.keys(FEELS), feel);
+  store('plop-feel', feel);
   showFeel(); newRound();
 });
 showFeel();
+// Another look needs no new round, only a new picture.
+const showGoo = () => { $('goo').textContent = `Goo: ${goo}`; stale = true; };
+$('goo').addEventListener('click', () => {
+  goo = after(GOOS, goo);
+  store('plop-goo', goo);
+  showGoo(); restart();
+});
+showGoo();
 
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());

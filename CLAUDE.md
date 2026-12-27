@@ -63,18 +63,23 @@ Read before changing behaviour:
   whenever a merge starts, before the next `paint`.
   - Light, bubbles and highlight come from the live outline (`ellipse`, `reach`), and the inside swings behind it (`sway`).
   - Keep it cheap: no clips, shadows or filters; gradients are made once per size for a circle of radius 1 and stretched.
-    Only merging slimes, threads and the bridges of slimes that change colour make their own. About 6 fills and 3 strokes
-    per slime, and one fill per bridge (`bridge`, the goo between joined slimes, about two per slime in a full jar).
+    Only slimes that merge or change colour, and the goo at them, make their own. About 6 fills and 3 strokes per slime,
+    and one of each per pair with goo, about two pairs per slime in a full jar.
+  - Goo (`web`) is painted behind all slimes and follows their skins (`notch`), so it can hide none and does not shine
+    through them. No goo where a third slime is in the way (`taken`). Three looks to compare, `GOOS`: `melt` (the
+    default) adds a bright line in place of the two outlines (`melted`, the only goo over slimes), `strings` adds thin
+    threads. Between two colours lies the hue between them, not their mix, which would be mud.
   - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
     after a change that no physics step makes.
 - `index.html`, `style.css`, `src/ui.js`: the feel test, one plain jar with a speed readout. Its English developer texts
   are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. “Feel”
-  goes to the next feel, starts a new round and is remembered in `plop-feel`. The readout counts from the last button
+  goes to the next feel, starts a new round and is remembered in `plop-feel`. “Goo” goes to the next look of the goo in
+  the same round and is remembered in `plop-goo`. The readout counts from the last button
   on and only while slimes move; “physics max” is the busiest half second.
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. There is no
   `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
-- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers), `body` (one slime), `pile`, `merge`, `plop`,
+- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, and where goo may be), `body` (one slime), `pile`, `merge`, `plop`,
   `rapid` (fast drops, overfull jar), `feel` (gliding, shoving, swing, gaps), `squeeze` (slimes passing through a pile), `sleep` (finished games come to
   rest), `feels` (what sets the four feels apart). `both`, `gooey`, `glue` and their `-games` files run the safety
   tests of the other files again with that feel and one seed (`runWith` in `shape.mjs`, which holds the shared helpers);
