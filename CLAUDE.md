@@ -22,6 +22,8 @@ Read before changing behaviour:
   and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
   8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`).
+  Five known failures are listed in `KNOWN` in `tests/shape.mjs`: they run as `todo` and do not fail the suite. Add none
+  without the owner’s go-ahead.
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
   `master`, and for now also to `feat/first-version`: every push there replaces the live prototype, so raise `VERSION` in
   `src/ui.js` first. Another branch has to be added there and allowed in the `github-pages` environment.

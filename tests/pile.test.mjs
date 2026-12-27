@@ -1,8 +1,7 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, RADII, TOUCH, addBody, removeBody, step, outline, centre, contacts, startMerge, spawnY, landingY}
   from '../src/body.js';
-import {area, overlap, distance, sharedEdge, createWorld, SEEDS, run, pile, assertSound} from './shape.mjs';
+import {area, overlap, distance, sharedEdge, createWorld, SEEDS, run, pile, assertSound, test} from './shape.mjs';
 
 for (const seed of SEEDS) test(`40 slimes come to rest without tangling, seed ${seed}`, () => {
   const {world, events} = pile(seed, {each: w => assertSound(w)});

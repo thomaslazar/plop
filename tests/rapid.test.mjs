@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, removeBody, step, top} from '../src/body.js';
-import {random, overlap, createWorld, SEEDS, run, spawn, assertSound} from './shape.mjs';
+import {random, overlap, createWorld, SEEDS, run, spawn, assertSound, test} from './shape.mjs';
 
 for (const seed of SEEDS) for (const x of [148, 5]) test(`20 drops in 20 steps at ${x}, seed ${seed}`, () => {
   const world = createWorld(), next = random(seed);

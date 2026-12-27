@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, RADII, step, outline, contacts, startMerge} from '../src/body.js';
-import {area, depth, random, createWorld, SEEDS, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
+import {area, depth, random, createWorld, SEEDS, run, spawn, get, assertSound, buried, watch, test} from './shape.mjs';
 
 for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`, () => {
   const {world, a, b} = buried(seed, 8, 10), plops = [];
