@@ -8,7 +8,7 @@ const WEIGHTS = [30, 25, 20, 15, 10];  // how often levels 0 to 4 drop, in perce
 const SPEED = 600;                     // downward speed of a released slime, units/s
 const PLOP = 100;                      // points for the big plop
 const OVER = 3;                        // units over the line that do not count yet
-const LOSE = Math.round(3 / STEP);     // steps above the line until the round is lost
+export const LOSE = 4;                 // seconds above the line until the round is lost
 const RESET = Math.round(0.5 / STEP);  // steps back below it until the clock is reset
 
 // The n-th of a row of random numbers from 0 to 1.
@@ -97,7 +97,7 @@ function watch({world, clocks}) {
     clock.up++;
     clock.down = above ? 0 : clock.down + 1;
     if (clock.down >= RESET) delete clocks[b.id];
-    else if (above && clock.up >= LOSE) late ??= b;
+    else if (above && clock.up >= LOSE / STEP) late ??= b;
   }
   for (const id in clocks) if (!world.bodies.some(b => b.id === +id)) delete clocks[id];  // gone with a plop
   return late;
@@ -107,7 +107,7 @@ function watch({world, clocks}) {
 // among them those that have only just come back below it.
 export function danger({clocks}) {
   const ids = Object.keys(clocks).map(Number);
-  return {share: Math.min(1, Math.max(0, ...ids.map(id => clocks[id].up / LOSE))), ids};
+  return {share: Math.min(1, Math.max(0, ...ids.map(id => clocks[id].up * STEP / LOSE))), ids};
 }
 
 export const saveGame = ({world, ...game}) => ({...structuredClone(game), version: SAVE, world: saveWorld(world)});

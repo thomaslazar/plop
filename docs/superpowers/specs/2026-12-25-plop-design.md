@@ -84,7 +84,7 @@ functions to add, remove, merge and step slimes and to read an outline, a centre
    firing is a wanted last-ditch move when the jar is nearly full.
 4. Two slimes of the same size merge into the next size as soon as they touch. Chains are possible.
 5. Two of the biggest size, size 10, vanish with a plop.
-6. The round ends when any landed slime stays above the line for 3 seconds without a break.
+6. The round ends when any landed slime stays above the line for 4 seconds without a break (3 at first, too short in play).
 
 Slimes are released with some downward speed. If the last one is still in the way, the new one starts just above it, so
 a fast drop is never refused, delayed or squeezed into another slime **(call)**. Drops keep working while the lose clock
@@ -133,7 +133,7 @@ slimes. It only deforms them and never throws them.
 - While two slimes merge, their clocks pause. If the new slime is still above the line, it goes on from the
   longer of the two clocks, so chain merges cannot put off a loss for ever **(call)**.
 - A merge may slowly lift a pile, because the new slime is taller than the two before it. That is allowed, and the
-  lifted slimes get the normal 3 seconds. What must not happen is a throw **(call)**.
+  lifted slimes get the normal 4 seconds. What must not happen is a throw **(call)**.
 - While the clock runs, the line pulses and the slimes above it look worried **(call)**.
 - The clock runs in game time, so a slow phone gives no less time.
 - At the end the jar freezes, and a sheet shows score, best score and "New game".
