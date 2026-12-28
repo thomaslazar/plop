@@ -1005,6 +1005,8 @@ function loadBody(data) {
   const m = 2 * (merge ? b.n : like.n);
   if ([b.p, b.v, b.spot, b.mould, b.rest].some(a => a.length !== m) || b.n !== m / 2 || b.pressed.length !== b.n
     || merge && (merge.angle.length !== b.n || merge.far.length !== b.n)) throw new Error('a skin of the wrong length');
+  // Merging takes memory by the length of the skin, and a rest shape stretched by 1 or more has none.
+  if (b.p.some(v => Math.abs(v) > 1e4) || Math.hypot(b.wide, b.lean) >= 1) throw new Error('a slime out of all bounds');
   b.prev = b.p.slice();
   return b;
 }

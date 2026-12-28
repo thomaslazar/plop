@@ -44,7 +44,7 @@ export function drop(game, x) {
 // Moves the round on by one step and returns what happened, all with id, level, x and y:
 // {type: 'land', speed, ...}: a slime touches the floor or the pile for the first time.
 // {type: 'merge', gone, points, ...}: a merge starts; `gone` is the id of the slime that is taken in, level the new
-//   one, null for a big plop to come, which gives its points only at the end.
+//   one, null for a big plop to come, which gives its points only at its end or that of the round.
 // {type: 'plop', points, ...}, and {type: 'over', ...} with the slime that has been above the line for too long.
 export function tick(game) {
   if (game.over) return [];
@@ -68,6 +68,11 @@ export function tick(game) {
   }
   const late = watch(game);
   if (late) {
+    // A big plop still on its way has been earned.
+    for (const {id, level, x, y, merge} of world.bodies) if (merge?.plop) {
+      game.score += PLOP;
+      events.push({type: 'plop', id, level, x, y, points: PLOP});
+    }
     game.over = true;
     events.push({type: 'over', id: late.id, level: late.level, x: late.x, y: late.y});
   }

@@ -45,7 +45,8 @@ test('broken and outdated saves are refused', () => {
   const breaks = {
     version: d => d.version--, seed: d => delete d.seed, score: d => d.score = null, world: d => delete d.world,
     clock: d => d.clocks[1].up = null, level: d => d.world.bodies[1].level = 12, ties: d => delete d.world.ties,
-    point: d => d.world.bodies[1].p[3] = null, short: d => d.world.bodies[1].p.pop(),
+    point: d => d.world.bodies[1].p[3] = null, far: d => d.world.bodies[1].p[3] = 1e8,
+    short: d => d.world.bodies[1].p.pop(),
     merge: d => delete d.world.bodies[0].merge.angle, speed: d => d.world.bodies[1].vy = null,
     tie: d => d.world.ties[0].b = 99,
   };

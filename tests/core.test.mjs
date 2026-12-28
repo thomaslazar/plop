@@ -116,3 +116,11 @@ test('a merge at the last moment pauses the clock, which goes on if the new slim
     assert.equal(danger(game).share > 0, over);
   }
 });
+
+test('a big plop that has not popped yet still gives its points when the round ends', () => {
+  const {game, b} = one();
+  hold(game, b, LIMIT - 1, 2.9);
+  for (const side of [-1, 1]) addBody(game.world, 9, JAR.w / 2 + side * 60, JAR.h - RADII[9], 0);
+  assert.deepEqual(hold(game, b, LIMIT - 1, 0.1).filter(type => type !== 'land'), ['merge', 'plop', 'over']);
+  assert.equal(game.score, 100);
+});
