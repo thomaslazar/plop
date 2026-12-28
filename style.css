@@ -7,7 +7,10 @@ body{position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;display:f
   /* Above and below the jar: the two ends of its background, see PAGE in src/draw.js. */
   background:linear-gradient(#FFF7F2 50%,#FFE6EA 50%);color:#4A3B52;font:16px system-ui,sans-serif;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-header{flex:none;height:56px;display:flex;align-items:center;gap:6px;padding:4px 8px 4px 16px}
+/* iOS 26 blurs the top edge of the page unless something opaque, fixed and as wide as the page lies there */
+#topbar{position:fixed;z-index:1;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 8px);background:#FFF7F2;
+  pointer-events:none}
+header{flex:none;height:60px;display:flex;align-items:center;gap:6px;padding:8px 8px 4px 16px}
 header>div{margin-right:auto}
 header span,#best{font-size:13px;opacity:.8}
 #score{font:700 24px/26px system-ui,sans-serif;font-variant-numeric:tabular-nums}
