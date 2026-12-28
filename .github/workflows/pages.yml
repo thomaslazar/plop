@@ -39,9 +39,16 @@ jobs:
           cp -r src "_site/src-$GITHUB_SHA"
           sed -i "s#src=\"src/#src=\"src-$GITHUB_SHA/#" _site/index.html
           grep -q "src-$GITHUB_SHA/ui.js" _site/index.html
+          at=$(TZ=Europe/Berlin date '+%Y-%m-%d %H:%M')
+          sed -i "s/BUILD = 'dev'/BUILD = '$at'/" "_site/src-$GITHUB_SHA/ui.js"
+          grep -q "BUILD = '$at'" "_site/src-$GITHUB_SHA/ui.js"
           cp style.css "_site/style-$GITHUB_SHA.css"
           sed -i "s#href=\"style.css\"#href=\"style-$GITHUB_SHA.css\"#" _site/index.html
           grep -q "style-$GITHUB_SHA.css" _site/index.html
+          sed "s#'src/#'src-$GITHUB_SHA/#g; s#'style.css'#'style-$GITHUB_SHA.css'#; s#plop-dev#plop-$GITHUB_SHA#" sw.js > _site/sw.js
+          # A name in the list without a file would keep the game from being stored at all.
+          node -e "for (const [, f] of require('fs').readFileSync('_site/sw.js', 'utf8').match(/SHELL = \[[^\]]*/)[0].matchAll(/'([^']+)'/g)) require('fs').accessSync('_site/' + f)"
+          grep -q "'plop-$GITHUB_SHA'" _site/sw.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -10,7 +10,7 @@ import {t, translate} from './lang.js';
 import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSticky, logDrop, logTick, logSpeed,
   packed, fileOf} from './plays.js';
 
-const VERSION = '0.1.5';  // raise it with every deployment
+const BUILD = 'dev';      // the deployment puts its date and time here
 const FULL = 40;          // slimes in a filled jar
 const EVERY = 12;         // steps between two slimes while filling
 const PAUSE = 800;        // ms from the loss to its sheet, or the next quick tap would hit “New game” unseen
@@ -64,7 +64,7 @@ function savePlays() {
 // Starts to record the round on screen, if the log is on.
 function recordRound() {
   if (!plays.on || filled || game.over) return;
-  startRound(plays, game, {at: new Date().toISOString(), build: VERSION});
+  startRound(plays, game, {at: new Date().toISOString(), build: BUILD});
   Object.assign(logged, startCount(performance.now()));
 }
 function showLog() {
@@ -223,6 +223,15 @@ $('log').addEventListener('change', () => {
 $('download').addEventListener('click', download);
 $('clear').addEventListener('click', () => open($('wipe')));
 $('wiped').addEventListener('click', () => { clearLog(plays); savePlays(); });
+// The phone's share menu where there is one, otherwise the link is copied, or shown if that is not allowed either.
+$('share').addEventListener('click', async () => {
+  const url = location.origin + location.pathname;
+  if (navigator.share) return navigator.share({title: 'Plop', text: t('shareText'), url}).catch(() => {});
+  let answer = t('linkCopied');
+  try { await navigator.clipboard.writeText(url); } catch { answer = url; }
+  $('share').textContent = answer;
+  setTimeout(() => { $('share').textContent = t('share'); }, 3000);
+});
 $('again').addEventListener('click', () => open($('ask')));
 $('sure').addEventListener('click', newRound);
 $('end').addEventListener('close', newRound);  // also with Esc: there is nothing to go back to
@@ -256,7 +265,7 @@ function count(now, moved, stepping, painting) {
     `physics max ${physics ? physics.toFixed(2) : '–'} ms`,
     `draw ${share(drawing, ' ms')}, ratio ${+view.ratio.toFixed(2)}`,
     `${game.world.bodies.length} slimes${filled ? ', merging off' : ''}`,
-    `v${VERSION}, ${innerWidth} x ${innerHeight}`].join('\n');
+    `${BUILD}, ${innerWidth} x ${innerHeight}`].join('\n');
   shown = 0; shownAt = now;
 }
 
@@ -307,7 +316,7 @@ function frame(now) {
 }
 
 translate();
-$('version').textContent = t('version', {v: VERSION});
+$('build').textContent = t('build', {at: BUILD});
 $('dev').hidden = !dev;
 $('fill').addEventListener('click', () => {
   save();
@@ -320,4 +329,5 @@ if (run) {
   if (!resumes(plays, game)) recordRound();
 } else newRound();
 new ResizeObserver(fit).observe(canvas);
+navigator.serviceWorker?.register('sw.js').catch(() => {});  // offline play
 requestAnimationFrame(frame);

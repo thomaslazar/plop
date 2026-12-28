@@ -11,7 +11,7 @@ const play = (log, game, s) => { for (let i = 0; i < seconds(s); i++) logTick(lo
 const started = (seed = 1, on = true) => {
   const log = logFrom(null), game = createGame(seed, false);
   setOn(log, on);
-  if (on) startRound(log, game, {at: '2026-12-28T10:00:00.000Z', build: '0.1.5'});
+  if (on) startRound(log, game, {at: '2026-12-28T10:00:00.000Z', build: 'dev'});
   return {log, game};
 };
 
@@ -35,7 +35,7 @@ test('a round is recorded with its drops, across a reload, and shows up in the r
   assert.deepEqual([r.end, r.sticky, r.time, r.score, r.plops, r.frames, r.ms, r.slow],
     ['left', false, seconds(2), 100, 1, 100, 1800, 2]);
   assert.match(report([JSON.parse(fileOf(log, 'iPhone Safari', new Date()).text)]),
-    /1 rounds[\s\S]*iPhone Safari, 0\.1\.5: 18\.0 ms per frame, 2\.0% slow/);
+    /1 rounds[\s\S]*iPhone Safari, dev: 18\.0 ms per frame, 2\.0% slow/);
 });
 
 test('merges, the lose clock and the loss are counted', () => {

@@ -25,9 +25,9 @@ Read before changing behaviour:
 - Test: `node --test` (not `node --test tests/`). Takes about 8 s and has to stay under 15: one or two seeds per test,
   and only tests of what a player would notice, none that pin tuning numbers.
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
-  `master`, and for now also to `feat/first-version`: every push there replaces the live prototype, so raise `VERSION` in
-  `src/ui.js` first. Another branch has to be added there and allowed in the `github-pages` environment.
-  Versions are builds, 0.1.x: only the last number goes up. No semver yet.
+  `master`, and for now also to `feat/first-version`: every push there replaces the live prototype. Another branch has
+  to be added there and allowed in the `github-pages` environment. There are no version numbers: the workflow writes the
+  date and time of the deployment (German time) into `BUILD` in `src/ui.js`, which the menu and the play log show.
 - Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy, sticky
   and not. Limit: 0.8 while busy, currently about 0.67. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
 - Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
@@ -95,9 +95,12 @@ Read before changing behaviour:
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.
 - `src/lang.js`, `lang/en.json`: the texts: `t(key, values)`, and `data-t` and `data-label` in `index.html`.
-- `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. There is no
-  `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
+- `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. The
+  pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
+- `sw.js`: offline play. Its `install` keeps one whole version, nothing else writes to the cache. The deployment replaces
+  `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `index.html` or the
+  manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, and where goo may be), `body` (one slime), `pile`, `merge`,
   `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
   games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose
@@ -128,4 +131,4 @@ Read before changing behaviour:
 - Visible text only in `lang/`. German follows the rules in `CONTRIBUTING.md`.
 - Rerun `node --test` after changes, and the bot (once it exists) after rule or balance changes.
 - Design decisions go in a spec under `docs/superpowers/specs/`.
-- New site files go into the deploy workflow's copy step and, if needed offline, into `SHELL` in `sw.js` (once it exists).
+- New site files go into the deploy workflow's copy step and, if needed offline, into `SHELL` in `sw.js`.

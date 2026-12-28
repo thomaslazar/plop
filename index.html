@@ -37,16 +37,19 @@
 <dialog id="menu" aria-labelledby="menuTitle"><form method="dialog">
   <h2 id="menuTitle" data-t="menu"></h2>
   <button data-t="keepPlaying"></button>
-  <button type="button" id="again" class="quiet" data-t="newGame"></button>
+  <div class="pair">
+    <button type="button" id="again" class="quiet" data-t="newGame"></button>
+    <button type="button" id="share" class="quiet" data-t="share"></button>
+  </div>
   <label><span data-t="sticky"></span><input type="checkbox" role="switch" switch id="sticky"></label>
   <label><span data-t="log"></span><input type="checkbox" role="switch" switch id="log" aria-describedby="logText"></label>
   <p id="logText" data-t="logText"></p>
   <p id="logCount"></p>
-  <div id="logButtons">
+  <div id="logButtons" class="pair">
     <button type="button" id="download" class="quiet" data-t="logDownload"></button>
     <button type="button" id="clear" class="quiet" data-t="logClear"></button>
   </div>
-  <p id="version"></p>
+  <p id="build"></p>
 </form></dialog>
 <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText"><form method="dialog">
   <h2 id="askTitle" data-t="ask"></h2>
