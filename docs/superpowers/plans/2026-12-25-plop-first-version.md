@@ -74,10 +74,52 @@ Produces: `stepsDue(state, nowMs) -> 0..4`; `aim(state, event) -> {x, line, drop
 - [ ] Start the server and give the owner the home network address for the three iPhones.
 - [ ] **Stop. The owner decides:** feel is good and the 12 mini holds 60 frames per second (go on), too slow or tangling (soft circles), not gooey enough (droplets).
 
+## Task 5h: finalise the feel, and a switch for stickiness
+
+The owner picked the feel `gooey` and the goo look `web`. How snuggly the slimes are, how much they squeeze and the speed are right: do not retune them.
+
+**Files:** `src/body.js`, `src/draw.js`, `src/ui.js`, `index.html`, `tests/`, `tools/bench.mjs`, `CLAUDE.md`.
+
+**Produces:** `createWorld(sticky = true)`; `setSticky(world, on)`, which works at any time; `world.sticky`. The painter draws no goo when `world.sticky` is false.
+
+- [ ] Remove `glue`, `FEELS`, the looks `melt` and `strings`, `GOOS`, their code, tests, buttons and the keys `plop-feel` and `plop-goo`. The numbers of `gooey` become the constants. A sticky world behaves bit for bit as `gooey` does now: prove it once with a hash over whole games against the old build, before any fix below.
+- [ ] Not sticky: slimes do not cling, no goo is drawn. Everything else stays, moulding included. `setSticky` in the middle of a round drops all joins or lets them form again, and wakes the pile. Tests: no threads while off; a finished pile comes to rest, nothing is thrown, tangles or leaves the jar in both settings; switching back and forth in a full jar throws nothing.
+- [ ] All physics tests run sticky with all six seeds, and with one seed not sticky (`runWith`). Restore the 80-drop round in the plop tests (`ENOUGH` 0.6, at most 30 slimes) if `gooey` reaches it.
+- [ ] Empty `KNOWN`. Fix what is red with small, local changes. Time box: if a case still fails after about 45 minutes of work on all of them together, leave it in `KNOWN` and describe it. No limit in a safety test gets looser.
+- [ ] The page keeps “Reset” and “Fill jar” and gets “Sticky: on/off”, remembered in `plop-sticky`. Task 6 replaces the buttons.
+- [ ] `node --test`, `node tools/bench.mjs` for both settings, screenshots of a full jar in both, commit.
+
+## Task 6: rules, score, losing, saving
+
+**Files:** create `src/core.js`, `src/lang.js`, `lang/en.json`, `tests/core.test.mjs`, `tests/save.test.mjs`; change `src/body.js` (saving a world), `src/draw.js`, `src/ui.js`, `index.html`, `style.css`, `.github/workflows/pages.yml`, `CLAUDE.md`. The spec sections “A round”, “Drops”, “Score”, “Losing”, “Screen” and “Saving” are the requirements.
+
+**Produces**, all pure:
+- `body.js`: `saveWorld(world)` returns plain data, `loadWorld(data)` a world that goes on bit for bit, also in the middle of a merge.
+- `core.js`: `levelOf(seed, n)`: level of the n-th drop, from weights 30, 25, 20, 15, 10. `createGame(seed, sticky)` returns `{seed, world, drops, score, time, over}`, `time` in steps. `current(game)` and `upcoming(game)`: the levels in hand and next. `drop(game, x)`: returns the slime, or null once the round is over. `tick(game)`: one step with all merges; returns events `{type: 'land' | 'merge' | 'plop' | 'over', ...}` with place, level and points. `danger(game)`: share 0..1 of the longest lose clock, and the ids of the slimes above the line. `saveGame(game)`, `loadGame(data)`: null for anything broken or outdated.
+
+- [ ] Tests first: drops depend only on seed and number, and the weights come out over 10000 draws; points for every merge and 100 for the plop; same seed and same drops give the same round; different frame sizes give the same round.
+- [ ] Lose clock tests: a falling slime never counts; 2.9 s above the line is no loss, 3 s is; up to 3 units above does not count; a dip below for under 0.5 s does not reset it, a longer one does; a merge pauses it and the new slime inherits the longer clock; chain merges cannot put off a loss for ever; a merge in the last moment saves the round; after the end nothing moves or drops.
+- [ ] Saving tests: save, JSON and load at any step, also in the middle of a merge, gives the same future as not saving, clocks included; broken JSON, wrong version, missing parts and not-a-number values give null and leave the best score alone.
+- [ ] Then `core.js` and `saveWorld`/`loadWorld`. Physics results must not change.
+- [ ] Page: a header with score, best score, next slime and a menu button, as sketched in the spec. The line is drawn in the jar. While the clock runs, the line pulses and slimes above it look worried. A merge shows its points floating up briefly; toned down with “reduce motion”. At the end the jar freezes and a sheet shows score, best score, a note for a new best, and “New game”.
+- [ ] Menu sheet: keep playing, new game (asks first), sticky slimes on/off, version. The game stands still while a sheet is open. Sheets work with keyboard and screen reader (`<dialog>`).
+- [ ] Saved in `plop-run` after each drop and when the page is hidden, and continued on the next visit. `plop-best` is written as soon as it is beaten. Blocked or full storage never breaks the game.
+- [ ] Texts come from `lang/en.json` through `lang.js`; German follows in task 10 with its own review. The speed readout and “Fill jar” only show with `?dev` in the address, and a filled jar never touches save or best score.
+- [ ] The whole screen fits 375 x 548. Test with `tools/shot.mjs`: a round to its end, the menu, reload in the middle of a round. `lang/` goes into the workflow's copy step. `node --test`, `VERSION` 0.1.5, commit.
+
+## Task 7: play log
+
+**Files:** create `src/plays.js`, `tools/plays.mjs`, `tests/plays.test.mjs`; change `src/ui.js`, `lang/en.json`, `CLAUDE.md`. The spec section “Play log” is the requirement; follow `src/plays.js`, `tools/plays.mjs` and the menu entry in the sibling Override (read only).
+
+- [ ] Tests first: a round with its drops is recorded as the spec lists; off by default and nothing stored then; the oldest rounds go once 1 MB is reached; a broken log starts empty; a round continued after a reload stays one round; the setting of stickiness is recorded.
+- [ ] Menu: switch on/off, number of rounds, download, clear (asks first).
+- [ ] `tools/plays.mjs` prints the report the spec lists. `node --test`, commit.
+
+The bot (`tools/sim.mjs`) and tuning towards 8 to 12 minutes follow after the first real rounds.
+
 ## Outline after the feel check
 
-- **6. Rules:** `src/core.js`: seeded drops of levels 0 to 4 weighted 30, 25, 20, 15, 10; score `n (n + 1) / 2`, plop 100; lose clock of 3 s with 3 units tolerance and 0.5 s reset; saving after each drop.
-- **7. Play log and bot:** `src/plays.js`, `tools/plays.mjs`, `tools/sim.mjs`. Tune towards 8 to 12 minutes and a big plop in one round out of three.
+- **7b. Bot:** `tools/sim.mjs`. Tune towards 8 to 12 minutes and a big plop in one round out of three.
 - **8. Fruit jelly, nine faces, big plop, sounds:** the owner sees the three new faces. Sound switch and volume slider logic.
 - **9. Picture book, Day glow, Night glow:** no canvas shadows; speed checked again on the phones.
 - **10. Menu and languages:** all settings, turn-your-phone note, reduced motion, German text, its separate review, then the owner’s read-through.

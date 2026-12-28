@@ -1,6 +1,6 @@
 # Plop: design of the first version
 
-Status: draft, waiting for the owner's approval. Written 2026-12-25.
+Status: approved by the owner. Written 2026-12-25, last changed 2026-12-28.
 
 Points marked **(call)** were settled by the writer, not by the owner. They can be changed freely.
 
@@ -149,15 +149,19 @@ Numbers here are starting points for tuning.
   swing.
 - **Less bounce (2026-12-27).** After the second phone test the owner took back the wish for momentum: too bouncy,
   especially with few slimes in the jar. A drop lands with a soft splat and no hop, a slime from the wall oozes out of the
-  corner and stops soon, and bumped neighbours are only nudged. Two feels are left to compare, `glue` (the default) and
-  the less sticky `gooey`.
+  corner and stops soon, and bumped neighbours are only nudged. After the fourth phone test (2026-12-28) the owner picked
+  the feel `gooey` over the stickier `glue`.
 - **Moulding (2026-12-27).** After the third phone test: slimes that lie together snuggle up and do not keep their form
   by force. Within a second or two they mould to each other like dough, with long shared edges and hardly any gaps, and
   stay that way. The volume stays, and no slime gets thinner than about half its diameter. A slime left alone slowly goes
   back to its soft dome. A moving slime does not mould, so that none travels through the pile.
 - **Stickiness.** Slimes that touch stay joined by a visible bridge of goo for as long as they lie
   next to each other. It takes force to part them, a slime oozes slowly down the side of another, and nothing hangs in
-  mid-air for good. Two alike still merge as soon as they touch.
+  mid-air for good. Two alike still merge as soon as they touch. The goo lies behind the slimes and fills the notches
+  between them (the look `web`, picked by the owner), so it never hides one.
+- **Stickiness can be switched off** in the menu. Then slimes do not cling and no goo is drawn; softness, moulding,
+  sizes and rules stay the same. The switch works at once, also mid-round, and is remembered in `plop-sticky`. There is
+  one best score for both **(call)**.
 - **Core:** a circle of about 60% of the radius at the centre. Cores never overlap, which stops slimes from
   passing through each other or tangling under load. Two slimes also press into each other by at most about 14% of
   the smaller radius, 18% once they lie still, so they slip only through gaps of about 80% of their diameter or more.
@@ -214,7 +218,7 @@ and C; ignore them. Four themes:
 
 - Portrait only. A phone held sideways sees a "turn your phone" note, as in Kiln.
 - The jar has the same inner size and proportions on every phone and is scaled to fit, so scores compare.
-- The menu holds: keep playing, new game (asks first), theme, sound (on/off and a volume slider), language, play log, info.
+- The menu holds: keep playing, new game (asks first), sticky slimes (on/off), theme, sound (on/off and a volume slider), language, play log, info.
 
 ## Sound
 
@@ -227,7 +231,7 @@ sample **(call)**. The phone's silent switch is respected. Take the iPhone handl
 ## Saving
 
 The round is saved after each drop and when the page is hidden, and continues on the next visit. Keys:
-`plop-run`, `plop-best`, `plop-theme`, `plop-lang`, `plop-sound`, `plop-volume`,
+`plop-run`, `plop-best`, `plop-sticky`, `plop-theme`, `plop-lang`, `plop-sound`, `plop-volume`,
 `plop-plays`. A broken or outdated save starts a new round
 and never touches the best score.
 
