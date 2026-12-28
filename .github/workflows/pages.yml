@@ -31,14 +31,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Pages lets browsers keep files for 10 minutes. A folder per commit keeps old and new modules from mixing.
+      # Pages lets browsers keep files for 10 minutes. The commit in the names keeps old and new files from mixing.
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html style.css manifest.webmanifest icons lang _site/
+          cp -r index.html manifest.webmanifest icons lang _site/
           cp -r src "_site/src-$GITHUB_SHA"
           sed -i "s#src=\"src/#src=\"src-$GITHUB_SHA/#" _site/index.html
           grep -q "src-$GITHUB_SHA/ui.js" _site/index.html
+          cp style.css "_site/style-$GITHUB_SHA.css"
+          sed -i "s#href=\"style.css\"#href=\"style-$GITHUB_SHA.css\"#" _site/index.html
+          grep -q "style-$GITHUB_SHA.css" _site/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
