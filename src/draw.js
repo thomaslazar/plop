@@ -10,7 +10,7 @@ const DEEP = [,,,,,,,,, 0.7];  // darker than the others by this, or raspberry w
 const ABOVE = 78, AROUND = 8;  // room over the rim, and beside and under the jar, in jar units
 const PAGE = ['#FFF7F2', '#FFE6EA'], INSIDE = 'rgba(255,255,255,.65)', GLASS = '#E8A9B8', AIM = '#D25A78';
 const BLEND = 0.8;       // seconds in which a merged slime takes on its new colour; the merge itself takes 0.3
-const MILK = [255, 249, 250], CREAM = 0.85;  // what it passes through on the way, and how much of it
+const MILK = [255, 249, 250], CREAM = 0.55;  // what it passes through on the way, and how much of it
 const SWAY = 18;         // how fast what is inside swings, radians/s
 const CALM = 4.5;        // how fast that dies down, per second
 const SLOSH = 0.25;      // furthest the inside gets from its place, share of the radius
