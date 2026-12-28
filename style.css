@@ -8,7 +8,7 @@ body{position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;display:f
   background:linear-gradient(#FFF7F2 50%,#FFE6EA 50%);color:#4A3B52;font:16px system-ui,sans-serif;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 header{flex:none;height:56px;display:flex;align-items:center;gap:5px;padding:4px 8px}
-/* min-content: two short lines, so that four buttons and the readout fit 375 px */
+/* min-content: two short lines, so that the buttons and the readout fit 375 px */
 button{flex:none;width:min-content;min-width:44px;min-height:44px;padding:0 6px;border:0;border-radius:12px;background:#4A3B52;color:#FFF;font:14px system-ui,sans-serif;touch-action:none}
 button:active{opacity:.7}
 #readout{margin:0 0 0 auto;font:10px/11px ui-monospace,monospace;text-align:right}

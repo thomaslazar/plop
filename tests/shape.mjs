@@ -111,8 +111,8 @@ export function spawn(world, level, x, vy = 600) {
   return addBody(world, level, x, spawnY(world, level, x), vy);
 }
 // Drops slimes of random sizes at random places, one every `gap` seconds.
-export function pile(seed, {count = 40, levels = 5, gap = 0.15, rest = 4, each} = {}) {
-  const world = createWorld(), next = random(seed), events = [];
+export function pile(seed, {count = 40, levels = 5, gap = 0.15, rest = 4, sticky, each} = {}) {
+  const world = createWorld(sticky), next = random(seed), events = [];
   for (let i = 0; i < count; i++) {
     spawn(world, Math.floor(next() * levels), next() * JAR.w);
     events.push(...run(world, gap, each && (() => each(world))));

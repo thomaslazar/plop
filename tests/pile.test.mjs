@@ -4,8 +4,8 @@ import {createWorld, JAR, RADII, addBody, removeBody, step, outline, centre, con
   from '../src/body.js';
 import {area, overlap, distance, run, pile, assertSound} from './shape.mjs';
 
-for (const seed of [1, 2]) test(`40 slimes come to rest without tangling, seed ${seed}`, () => {
-  const {world, events} = pile(seed, {each: w => assertSound(w)});
+for (const sticky of [true, false]) test(`40 slimes come to rest without tangling, sticky ${sticky}`, () => {
+  const {world, events} = pile(1, {sticky, each: w => assertSound(w)});
   assert.equal(world.bodies.length, 40);
   assert.equal(events.filter(e => e.type === 'land').length, 40);
   assertSound(world, 0.6);

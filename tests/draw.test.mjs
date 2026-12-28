@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ellipse, reach, holds, createInside, sway, notch, createPainter} from '../src/draw.js';
-import {JAR, RADII, createWorld, addBody, step, outline, contacts, startMerge} from '../src/body.js';
+import {JAR, RADII, createWorld, addBody, step, outline, contacts, setSticky, startMerge} from '../src/body.js';
 import {run} from './shape.mjs';
 
 // An ellipse with the half axes a and b, turned.
@@ -124,6 +124,21 @@ test('goo goes at once with a slime that is removed, and with the round', () => 
   const again = grown(world);
   world.bodies.pop();
   assertNone(again, world);
+});
+
+test('no goo in a world that is not sticky, from the next picture on', () => {
+  const world = createWorld();
+  lie(world, 4, 60); lie(world, 5, 137);
+  run(world, 1);
+  const r = grown(world);
+  setSticky(world, false);
+  assertNone(r, world);
+  run(world, 1);
+  assertNone(r, world);
+  setSticky(world, true);
+  run(world, 0.1);
+  for (let i = 0; i < 20; i++) r.paint(world);
+  assert.ok(r.paint(world).goo > 0);
 });
 
 test('no goo at merging slimes, nor after a merge or a plop', () => {

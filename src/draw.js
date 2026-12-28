@@ -246,6 +246,7 @@ export function createPainter(canvas) {
   // Paints everything, `steps` physics steps after the last time. Returns whether something inside still moves.
   function paint({world: now, hand, droplets}, steps) {
     if (now !== world) { world = now; insides = new Map(); strands = new Map(); }
+    if (!world.sticky) strands.clear();  // at once, without fading
     const {bodies} = world;
     byId = new Map(bodies.map(b => [b.id, b]));
     for (const id of insides.keys()) if (!byId.has(id)) insides.delete(id);

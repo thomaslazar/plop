@@ -1,6 +1,6 @@
 // The feel test: one plain jar with dropping, merging and a speed readout. No score, no losing, no saving yet.
 
-import {JAR, RADII, STEP, createWorld, addBody, step, contacts, startMerge, spawnY} from './body.js';
+import {JAR, RADII, STEP, createWorld, setSticky, addBody, step, contacts, startMerge, spawnY} from './body.js';
 import {createPainter} from './draw.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
@@ -33,7 +33,10 @@ function pick(next) {
   return level;
 }
 
-export let world = createWorld();  // exported for checks with tools/shot.mjs
+// Storage may be blocked.
+let sticky = true;
+try { sticky = localStorage.getItem('plop-sticky') !== 'off'; } catch {}
+export let world = createWorld(sticky);  // exported for checks with tools/shot.mjs
 const hand = {level: pick(draw), x: JAR.w / 2};
 let droplets = [], merging = true, filling = false, wait = 0;
 
@@ -122,12 +125,21 @@ for (const [name, type] of Object.entries(TOUCHES)) canvas.addEventListener(name
 const letGo = () => { stale = true; aim(hand, {type: 'cancel', id: hand.finger}); };
 
 function newRound() {
-  world = createWorld();
+  world = createWorld(sticky);
   droplets = []; merging = true; filling = false;
   letGo(); restart();
 }
 $('reset').addEventListener('click', newRound);
 $('fill').addEventListener('click', () => { merging = false; filling = true; wait = 0; restart(); });
+const showSticky = () => { $('sticky').textContent = `Sticky: ${sticky ? 'on' : 'off'}`; };
+$('sticky').addEventListener('click', () => {
+  sticky = !sticky;
+  try { localStorage.setItem('plop-sticky', sticky ? 'on' : 'off'); } catch {}
+  setSticky(world, sticky);
+  stale = true;
+  showSticky(); restart();
+});
+showSticky();
 
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());

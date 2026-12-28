@@ -37,11 +37,12 @@ for (const [x, small] of [[148, 0], [296, 12]]) test(`two of the biggest plop, $
   assert.equal(world.bodies.length, small);
 });
 
-// Seed, smallest and largest level, drops. The last one is a round with big slimes, in which fewer find a match.
-const ROUNDS = [[1, 0, 4, 80], [36, 3, 7, 40]], ENOUGH = 0.3;
-for (const [seed, low, high, drops] of ROUNDS) {
-  test(`merging everything that can merge stays sound, levels ${low} to ${high}`, () => {
-    const world = createWorld(), next = random(seed);
+// Seed, smallest and largest level, drops, sticky. The second one is a round with big slimes, in which fewer
+// find a match.
+const ROUNDS = [[1, 0, 4, 80, true], [36, 3, 7, 40, true], [1, 0, 4, 80, false]], ENOUGH = 0.3;
+for (const [seed, low, high, drops, sticky] of ROUNDS) {
+  test(`merging everything that can merge stays sound, levels ${low} to ${high}, sticky ${sticky}`, () => {
+    const world = createWorld(sticky), next = random(seed);
     let merges = 0, before = [];
     const note = () => { before = world.bodies.filter(b => b.landed && !b.merge).map(b => ({b, vx: b.vx, vy: b.vy})); };
     for (let i = 0; i < drops; i++) {

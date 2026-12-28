@@ -23,15 +23,12 @@ Read before changing behaviour:
   8080 and 8081, which the siblings use.
 - Test: `node --test` (not `node --test tests/`). Takes about 7 s and has to stay under 15: one or two seeds per test,
   and only tests of what a player would notice, none that pin tuning numbers.
-  Five known failures are listed in `KNOWN` in `tests/shape.mjs`: they run as `todo` and do not fail the suite. Add none
-  without the owner’s go-ahead.
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
   `master`, and for now also to `feat/first-version`: every push there replaces the live prototype, so raise `VERSION` in
   `src/ui.js` first. Another branch has to be added there and allowed in the `github-pages` environment.
   Versions are builds, 0.1.x: only the last number goes up. No semver yet.
-- Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy. Limit: 0.8
-  while busy, currently about 0.65. A settled jar costs next to nothing, because `step`
-  skips it once every slime sleeps.
+- Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy, sticky
+  and not. Limit: 0.8 while busy, currently about 0.67. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
 - Screenshot: `node tools/shot.mjs http://localhost:8082/ ~/plop-shots/a.png --size 375x548 --dpr 2` with the dev server
   running; prints console errors. `--eval JS` and `--run file.mjs` (touches, several pictures) are described at the top
   of the file. In the page, `import('/src/ui.js')` gives the live `world`. Headless Chromium draws without a graphics
@@ -57,6 +54,8 @@ Read before changing behaviour:
     them, but whatever hangs sinks. A bond must not draw at slimes that nearly touch, and it tires, or a finished pile
     would tremble for ever. A slime that moves is held off its neighbours as if it were round (`ease`), or it would slip
     through the pile. `threads(world)` lists the joined pairs for drawing.
+  - `createWorld(sticky)` and `setSticky(world, on)`, at any time: a world that is not sticky has no bonds, no threads
+    and no goo. Its ties last only while two slimes touch, because moulding needs them.
 - `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
   - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
     null for the plop). Ids later in the same list may be gone by then.
@@ -78,14 +77,15 @@ Read before changing behaviour:
   - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
     after a change that no physics step makes.
 - `index.html`, `style.css`, `src/ui.js`: the feel test, one plain jar with a speed readout. Its English developer texts
-  are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”. The readout counts from the last button
-  on and only while slimes move; “physics max” is the busiest half second.
+  are the only visible text outside `lang/` and get replaced. “Fill jar” turns merging off until “Reset”.
+  “Sticky” switches in the same round and is remembered in `plop-sticky` (`on`, `off`). The readout counts from the last
+  button on and only while slimes move; “physics max” is the busiest half second.
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. There is no
   `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, and where goo may be), `body` (one slime), `pile`, `merge`,
   `plop`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
-  games come to rest), `sticky` (joined slimes). `shape.mjs` holds the shared helpers. Keep slow tests spread over the
+  games come to rest), `sticky` (joined slimes, and the switch). `shape.mjs` holds the shared helpers. Keep slow tests spread over the
   files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.

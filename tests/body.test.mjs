@@ -24,7 +24,8 @@ test('a fall from the rim to the floor takes about half a second', () => {
 });
 
 for (const level of LEVELS) test(`level ${level} lands with a splash and comes to rest as a dome`, () => {
-  const {world, body} = drop(level), r = RADII[level], ratio = () => { const {w, h} = box(outline(body)); return w / h; };
+  const {world, body} = drop(level), r = RADII[level];
+  const ratio = () => { const {w, h} = box(outline(body)); return w / h; };
   let squash = 0;
   const events = run(world, 4.5, () => { squash = Math.max(squash, ratio()); });
   assert.ok(body.asleep);

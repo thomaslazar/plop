@@ -108,9 +108,17 @@ const REACH = 4;        // how far around a slime to look for points of others, 
 // The grid that finds points close to each other; everything above HEAD over the rim is in its top row.
 const CELL = 32, HEAD = 64, COLS = Math.ceil(JAR.w / CELL) + 1, ROWS = Math.ceil((JAR.h + HEAD) / CELL) + 1;
 
-export function createWorld() {
-  // quiet: steps in a row in which all slimes slept. ties: pairs that cling to each other, see cling.
-  return {bodies: [], nextId: 1, quiet: 0, ties: []};
+export function createWorld(sticky = true) {
+  // quiet: steps in a row in which all slimes slept. ties: pairs that touch or cling to each other, see cling.
+  return {bodies: [], nextId: 1, quiet: 0, sticky, ties: []};
+}
+
+// Whether slimes cling to each other, at any time. Wakes the pile, which lies differently without it.
+export function setSticky(world, on) {
+  if (world.sticky === on) return;
+  world.sticky = on;
+  world.quiet = 0;
+  for (const b of world.bodies) { b.asleep = false; b.held = b.calm = 0; }
 }
 
 export function addBody(world, level, x, y, vy) {
@@ -616,10 +624,11 @@ function hug({bodies, ties}) {
 
 // Clinging, once per step after the contacts. Skins that touch lose part of their sliding and parting. A tie for every
 // touching pair remembers the points in the middle of the contact; once the two have parted it draws these towards each
-// other, until it is too old or too long. Merging slimes do not cling.
+// other, until it is too old or too long. Merging slimes do not cling. In a world that is not sticky ties only last while
+// the two touch and serve moulding alone.
 let table = new Int32Array(1024);  // for two places in bodies, the higher first: the number of their tie, from 1
 function cling(world) {
-  const {bodies, ties} = world, n = bodies.length;
+  const {bodies, ties, sticky} = world, n = bodies.length;
   if (n * n > table.length) table = new Int32Array(2 * n * n);
   table.fill(0, 0, n * n);
   for (let k = 0; k < n; k++) { bodies[k].at = k; bodies[k].tied = 0; }
@@ -635,7 +644,7 @@ function cling(world) {
   for (let k = 0; k < nears; k += 4) {
     const a = bodies[near[k]], b = bodies[near[k + 2]];
     if (a.merge || b.merge || a.asleep && b.asleep) continue;
-    glue(a, near[k + 1], b, near[k + 3], ties, Math.max(a.at, b.at) * n + Math.min(a.at, b.at));
+    glue(a, near[k + 1], b, near[k + 3], ties, Math.max(a.at, b.at) * n + Math.min(a.at, b.at), sticky);
   }
   for (const tie of ties) {
     const {a, b} = tie;
@@ -648,12 +657,13 @@ function cling(world) {
     a.tied++; b.tied++;
   }
   kept = 0;
-  for (const tie of ties) if (bond(tie)) ties[kept++] = tie;
+  for (const tie of ties) if (sticky ? bond(tie) : !tie.apart) ties[kept++] = tie;
   ties.length = kept;
 }
 
-// Takes GLUE of the sliding and parting off point i of a and the edge g of b, if they are close, and moulds them.
-function glue(a, i, b, g, ties, pair) {
+// Takes GLUE of the sliding and parting off point i of a and the edge g of b, if they are close, and moulds
+// them.
+function glue(a, i, b, g, ties, pair, sticky) {
   const q = b.p, h = g + 2 < 2 * b.n ? g + 2 : 0, x = a.p[i], y = a.p[i + 1];
   const ex = q[h] - q[g], ey = q[h + 1] - q[g + 1], long = ex * ex + ey * ey || 1;
   let t = ((x - q[g]) * ex + (y - q[g + 1]) * ey) / long;
@@ -673,6 +683,7 @@ function glue(a, i, b, g, ties, pair) {
   }
   const tie = ties[table[pair] - 1], v = a.v, w = b.v, s = 1 - t;
   tie.count++; tie.x += x; tie.y += y;
+  if (!sticky) return;
   let vx = v[i] - s * w[g] - t * w[h], vy = v[i + 1] - s * w[g + 1] - t * w[h + 1];
   // Coming closer is left alone, and so are skins that still press into each other. ey, -ex points out of the edge.
   const away = vx * ey - vy * ex;
@@ -773,9 +784,10 @@ function tug(b, i, x, y, force, stretch) {
 }
 
 // The bonds of slimes that touch and the gooey threads between those that have parted, for drawing: the ids of the two,
-// a place on the skin of each (ax, ay and bx, by) and the strength from 1 down to 0.
+// a place on the skin of each (ax, ay and bx, by) and the strength from 1 down to 0. None if the world is not sticky.
 export function threads(world) {
-  const {ties, bodies} = world;
+  const {ties, bodies, sticky} = world;
+  if (!sticky) return [];
   return ties.filter(({a, b}) => bodies.includes(a) && bodies.includes(b))
     .map(({a, b, i, j, strength}) => (
       {a: a.id, b: b.id, ax: a.p[i], ay: a.p[i + 1], bx: b.p[j], by: b.p[j + 1], strength}));
