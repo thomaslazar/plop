@@ -129,11 +129,17 @@ function advance() {
     contacts(game.world);  // so that the time is that of a real jar
   } else {
     const events = tick(game);
-    if (plays.on) logTick(plays, game, events);
+    if (plays.on) {
+      if (game.over) logSpeed(plays, logged);  // before the round is closed, or its last frames are lost
+      logTick(plays, game, events);
+    }
     for (const e of events) {
       if (e.type === 'merge') painter.join(e.id, e.gone);
-      if (e.type === 'plop') splash(e);
-      if (e.points) { floats.push({x: e.x, y: e.y, points: e.points, age: 0}); showScore(); }
+      if (e.type === 'plop' && !game.over) splash(e);  // the jar freezes with the loss
+      if (e.points) {
+        if (!game.over) floats.push({x: e.x, y: e.y, points: e.points, age: 0});
+        showScore();
+      }
       if (e.type === 'over') { letGo(); save(); end(); }
     }
   }

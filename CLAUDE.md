@@ -83,8 +83,8 @@ Read before changing behaviour:
   - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
     after a change that no physics step makes.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
-  is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on. The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB,
-  and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an
+  is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
+  The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB, and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an
   old `plop-run`.
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).

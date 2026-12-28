@@ -20,7 +20,8 @@ export const closeRound = (log, end = 'left') => { const r = running(log); if (r
 export function startRound(log, game, {at, build}) {
   closeRound(log);
   log.rounds.push({at, build, seed: game.seed, sticky: game.world.sticky, end: null, time: game.time,
-    score: game.score, biggest: 0, merges: RADII.map(() => 0), plops: 0, clocks: 0, survived: 0, clock: false,
+    score: game.score, biggest: Math.max(0, ...game.world.bodies.map(b => b.level + 1)),
+    merges: RADII.map(() => 0), plops: 0, clocks: 0, survived: 0, clock: false,
     frames: 0, ms: 0, slow: 0, drops: []});
 }
 
