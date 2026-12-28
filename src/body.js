@@ -2,8 +2,8 @@
 // Pure: no DOM, no storage, no randomness. Merging is in merge.js, which also uses this file.
 // x runs from 0 to JAR.w, y points down, 0 is the rim. The side walls go on above the rim without limit.
 
-import {morph, moveCentres, endMerge} from './merge.js';
-export {startMerge} from './merge.js';
+import {startMerge, morph, moveCentres, endMerge} from './merge.js';
+export {startMerge};
 
 export const JAR = {w: 296, h: 360, line: 24, corner: 46};
 export const RADII = [13, 17, 22, 28, 35, 43, 52, 62, 74, 88];
@@ -626,6 +626,7 @@ function hug({bodies, ties}) {
 // touching pair remembers the points in the middle of the contact; once the two have parted it draws these towards each
 // other, until it is too old or too long. Merging slimes do not cling. In a world that is not sticky ties only last while
 // the two touch and serve moulding alone.
+const TIE = {a: 0, b: 0, i: 0, j: 0, x: 0, y: 0, count: 0, apart: 0, drawn: 0, hugged: 0, strength: 1};
 let table = new Int32Array(1024);  // for two places in bodies, the higher first: the number of their tie, from 1
 function cling(world) {
   const {bodies, ties, sticky} = world, n = bodies.length;
@@ -679,7 +680,7 @@ function glue(a, i, b, g, ties, pair, sticky) {
   }
   if (gap > NEAR) return;
   if (!table[pair]) {
-    table[pair] = ties.push({a, b, i: 0, j: 0, x: 0, y: 0, count: 0, apart: 0, drawn: 0, hugged: 0, strength: 1});
+    table[pair] = ties.push({...TIE, a, b});
   }
   const tie = ties[table[pair] - 1], v = a.v, w = b.v, s = 1 - t;
   tie.count++; tie.x += x; tie.y += y;
@@ -961,4 +962,59 @@ function finish(b) {
     v[i + 1] = vy * bounce + ty * roll + (v[i + 1] - vy - ty) * k;
   }
   b.vx = vx * roll; b.vy = vy * bounce;
+}
+
+/* ---------- saving ---------- */
+const plain = o =>
+  Object.fromEntries(Object.entries(o).map(([key, v]) => [key, ArrayBuffer.isView(v) ? Array.from(v) : v]));
+
+// The world between two steps as plain data for JSON. Leaves out the round rest shape, prev and give, which every step
+// sets anew, and the ties of slimes that are gone, which would not outlast the next step.
+export function saveWorld({nextId, quiet, sticky, bodies, ties}) {
+  const place = new Map(bodies.map((b, i) => [b, i]));
+  return {nextId, quiet, sticky,
+    bodies: bodies.map(b => {
+      const {prev, give, rest, ...data} = plain(b);
+      return b.merge ? {...data, rest, merge: plain(b.merge)} : data;
+    }),
+    ties: ties.filter(({a, b}) => place.has(a) && place.has(b))
+      .map(tie => ({...tie, a: place.get(tie.a), b: place.get(tie.b)}))};
+}
+
+// A world that goes on from there bit for bit. Throws if anything in the data is missing or broken.
+export function loadWorld(data) {
+  const world = {...createWorld(), ...restore({nextId: 0, quiet: 0, sticky: true}, data)};
+  world.bodies = data.bodies.map(loadBody);
+  world.ties = data.ties.map(from => {
+    const tie = restore(TIE, from), a = world.bodies[tie.a], b = world.bodies[tie.b];
+    if (!a || !b) throw new Error('a tie without its slimes');
+    return {...tie, a, b};
+  });
+  return world;
+}
+
+function loadBody(data) {
+  if (!RADII[data.level]) throw new Error('no such level');
+  // Fresh slimes show which parts there have to be, and of what kind.
+  const world = createWorld();
+  for (const x of [50, 76]) addBody(world, 0, x, 0, 0);
+  startMerge(world, 1, 2, 1);
+  const {merge: joint} = world.bodies[0], {merge: none, prev, rest, ...like} = addBody(world, data.level, 0, 0, 0);
+  const merge = data.merge && restore(joint, data.merge);
+  const b = {rest, ...restore(merge ? {...like, rest} : like, data), merge};
+  const m = 2 * (merge ? b.n : like.n);
+  if ([b.p, b.v, b.spot, b.mould, b.rest].some(a => a.length !== m) || b.n !== m / 2 || b.pressed.length !== b.n
+    || merge && (merge.angle.length !== b.n || merge.far.length !== b.n)) throw new Error('a skin of the wrong length');
+  b.prev = b.p.slice();
+  return b;
+}
+
+// The parts of `like`, taken from `data`: numbers, booleans and typed arrays.
+function restore(like, data) {
+  return Object.fromEntries(Object.entries(like).map(([key, old]) => {
+    const v = data[key], list = ArrayBuffer.isView(old);
+    if (list ? !Array.isArray(v) || !v.every(Number.isFinite)
+      : typeof v !== typeof old || typeof v === 'number' && !Number.isFinite(v)) throw new Error(`broken: ${key}`);
+    return [key, list ? old.constructor.from(v) : v];
+  }));
 }

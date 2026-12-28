@@ -21,7 +21,7 @@ Read before changing behaviour:
   `manifest.webmanifest`, `sw.js`, `src/`, `lang/`, `icons/`, `fonts/`, `art/` and `tools/*.html`; dot paths, Markdown
   and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
   8080 and 8081, which the siblings use.
-- Test: `node --test` (not `node --test tests/`). Takes about 7 s and has to stay under 15: one or two seeds per test,
+- Test: `node --test` (not `node --test tests/`). Takes about 8 s and has to stay under 15: one or two seeds per test,
   and only tests of what a player would notice, none that pin tuning numbers.
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
   `master`, and for now also to `feat/first-version`: every push there replaces the live prototype, so raise `VERSION` in
@@ -56,6 +56,11 @@ Read before changing behaviour:
     through the pile. `threads(world)` lists the joined pairs for drawing.
   - `createWorld(sticky)` and `setSticky(world, on)`, at any time: a world that is not sticky has no bonds, no threads
     and no goo. Its ties last only while two slimes touch, because moulding needs them.
+  - `saveWorld(world)` gives plain data, `loadWorld(data)` a world that goes on bit for bit, or throws. New numbers,
+    booleans and typed arrays of a slime (`addBody`) or a merge are saved by themselves; anything else needs a line there.
+- `src/core.js`: the rules: which slime comes (`levelOf`), `drop`, `tick` (one step with its merges, points and lose
+  clocks), `danger`, `saveGame`, `loadGame` (null for a broken save). Raise `SAVE` when old saves would not go on as they
+  were, also after changing sizes or physics: the round is lost then, the best score stays.
 - `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
   - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
     null for the plop). Ids later in the same list may be gone by then.
@@ -85,7 +90,7 @@ Read before changing behaviour:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, and where goo may be), `body` (one slime), `pile`, `merge`,
   `plop`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
-  games come to rest), `sticky` (joined slimes, and the switch). `shape.mjs` holds the shared helpers. Keep slow tests spread over the
+  games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose clocks), `save`. `shape.mjs` holds the shared helpers. Keep slow tests spread over the
   files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
