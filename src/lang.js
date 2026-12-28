@@ -1,7 +1,10 @@
 // The visible texts, from lang/<code>.json. English only so far.
 
 // no-cache: asks the server every time, or an older file could lack the texts of a new version.
-const texts = await (await fetch(new URL('../lang/en.json', import.meta.url), {cache: 'no-cache'})).json();
+let texts = {};
+try {
+  texts = await (await fetch(new URL('../lang/en.json', import.meta.url), {cache: 'no-cache'})).json();
+} catch {}  // the game works without them; t gives the keys
 
 export const t = (key, values = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
 

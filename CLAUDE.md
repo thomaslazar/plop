@@ -82,14 +82,15 @@ Read before changing behaviour:
     leap to another place glide there (`glide`), and a jar is painted until they have arrived.
   - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
     after a change that no physics step makes.
-- `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` with every save of the round, and
-  only while it is on. The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB,
-  and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise.
+- `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
+  is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on. The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB,
+  and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an
+  old `plop-run`.
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).
   - Storage: `plop-run` (the round and `record`, whether it has beaten the best score; written after each drop, when the
     page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`), `plop-plays`
-    (see `src/plays.js`).
+    (see `src/plays.js`). There may be a second tab: read `plop-best` again before writing it.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.

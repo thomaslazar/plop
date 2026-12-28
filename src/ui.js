@@ -27,21 +27,29 @@ const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
   set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
 };
-// For the round and the best score: the play log makes room if storage is full.
+// For the round and the best score. If storage is full, first the play log makes room, then the saved round: one that
+// cannot be replaced must not come back either.
 function keep(key, value) {
-  if (store.set(key, value)) return;
-  try { localStorage.removeItem('plop-plays'); } catch {}
+  for (const spare of ['plop-plays', 'plop-run']) {
+    if (store.set(key, value)) return;
+    try { localStorage.removeItem(spare); } catch {}
+  }
   store.set(key, value);
 }
+const storedBest = () => Math.max(0, Math.floor(store.get('plop-best')) || 0);
 function saved() {
   try {
     const data = JSON.parse(store.get('plop-run')), game = loadGame(data);
     return game && {game, record: data.record === true};
   } catch { return null; }  // broken JSON
 }
+function saveRun() {
+  if (!filled) keep('plop-run', JSON.stringify({...saveGame(game), record}));
+}
+// With the play log, which is too long to be written after every drop.
 function save() {
   if (filled) return;
-  keep('plop-run', JSON.stringify({...saveGame(game), record}));
+  saveRun();
   if (plays.on) savePlays();
 }
 
@@ -83,7 +91,7 @@ function download() {
 export let game;       // exported for checks with tools/shot.mjs
 let record = false;    // whether this round has beaten the best score
 let filled = false;    // a jar filled for a speed check: no merges, no score, nothing saved
-let best = Math.max(0, Math.floor(store.get('plop-best')) || 0);
+let best = storedBest();
 let droplets = [], floats = [], wait = 0, ending;
 let sticky = store.get('plop-sticky') !== 'off';
 const hand = {x: JAR.w / 2};
@@ -111,7 +119,7 @@ function release(x) {
   if (plays.on && !filled) logDrop(plays, game, x);
   if (!drop(game, x)) return;
   showHand();
-  save();
+  saveRun();
 }
 
 function advance() {
@@ -168,10 +176,11 @@ function showHand() {
 }
 
 function showScore() {
+  best = Math.max(best, storedBest());  // another tab may have got further
   if (game.score > best) {
     best = game.score; record = true;
     keep('plop-best', best);
-  }
+  } else if (game.score < best) record = false;
   $('score').textContent = game.score;
   $('best').textContent = t('best', {n: best});
 }
@@ -187,6 +196,7 @@ function open(sheet) {
   sheet.showModal();
 }
 function end() {
+  showScore();
   $('endScore').textContent = game.score;
   $('endBest').textContent = record ? t('newBest') : t('best', {n: best});
   $('endBest').classList.toggle('new', record);
@@ -274,7 +284,8 @@ document.addEventListener('visibilitychange', () => {
   last = NaN; shown = 0; shownAt = performance.now();
   if (document.hidden) save();
 });
-addEventListener('pagehide', save);
+// A hidden page has saved already, and another tab may have gone on since.
+addEventListener('pagehide', () => { if (!document.hidden) save(); });
 
 function frame(now) {
   requestAnimationFrame(frame);
