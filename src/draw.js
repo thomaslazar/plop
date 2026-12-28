@@ -10,6 +10,7 @@ const DEEP = [,,,,,,,,, 0.7];  // darker than the others by this, or raspberry w
 const ABOVE = 78, AROUND = 8;  // room over the rim, and beside and under the jar, in jar units
 const PAGE = ['#FFF7F2', '#FFE6EA'], INSIDE = 'rgba(255,255,255,.65)', GLASS = '#E8A9B8', AIM = '#D25A78';
 const BLEND = 0.8;       // seconds in which a merged slime takes on its new colour; the merge itself takes 0.3
+const MILK = [255, 249, 250], CREAM = 0.85;  // what it passes through on the way, and how much of it
 const SWAY = 18;         // how fast what is inside swings, radians/s
 const CALM = 4.5;        // how fast that dies down, per second
 const SLOSH = 0.25;      // furthest the inside gets from its place, share of the radius
@@ -37,13 +38,16 @@ function rgb(h, s, l) {  // from degrees and percent
 }
 const css = (c, a) => `rgba(${c.map(Math.round)},${a})`;
 // The colours of a slime: light inside, body, towards the skin, bright rim, skin.
-const tonesOf = (h, deep = 1) => [[98, 80], [90, 66], [80, 53], [100, 91], [80, 47]]
-  .map(([s, l]) => rgb(h, s, l * deep));
-const TONES = HUES.map((h, i) => tonesOf(h, DEEP[i]));
-// The shorter way round the circle of hues.
-const turn = (a, b) => (b - a + 540) % 360 - 180;
+const TONES = HUES.map((h, i) => [[98, 80], [90, 66], [80, 53], [100, 91], [80, 47]]
+  .map(([s, l]) => rgb(h, s, l * (DEEP[i] ?? 1))));
 const INK = HUES.map(h => css(rgb(h, 60, 17), 1)), CHEEK = HUES.map(h => css(rgb((h + 348) % 360, 95, 52), 0.45));
 const SKIN = TONES.map(t => css(t[4], 0.75)), RIM = TONES.map(t => css(t[3], 0.6));
+const mix = (a, b, t) => a.map((c, i) => c.map((v, k) => v + t * (b[i][k] - v)));
+// On the way from one colour to another: with milk in between, as a plain mix of, say, violet and lime is mud.
+const milky = (a, b, t) => {
+  const milk = CREAM * (1 - (2 * t - 1) ** 4);
+  return mix(a, b, t).map(c => c.map((v, k) => v + milk * (MILK[k] - v)));
+};
 const length = (x, y) => Math.sqrt(x * x + y * y);  // Math.hypot costs more
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
@@ -196,8 +200,7 @@ function along(p, i, way, long) {
 
 // What is inside a slime: `at` holds how far it is from its place and its ellipse, which swing after those of the skin.
 export const createInside = (level, vx, vy, m) => (
-  {at: [0, 0, ...m], speed: [0, 0, 0, 0, 0], vx, vy, tones: TONES[level], hue: HUES[level], deep: DEEP[level] ?? 1,
-    from: null, age: 0, old: null, still: false});
+  {at: [0, 0, ...m], speed: [0, 0, 0, 0, 0], vx, vy, tones: TONES[level], from: null, age: 0, old: null, still: false});
 
 // Lets it swing on for some steps. m is the ellipse of the skin, vx, vy the speed of the slime.
 export function sway(s, m, vx, vy, steps) {
@@ -245,7 +248,7 @@ export function createPainter(canvas, calm = false) {
     const a = insides.get(idA), b = insides.get(idB);
     if (!a || !b) return insides.delete(idA);  // not painted yet
     a.old = [a, b].map(({tones, at}) => ({tones, m: at.slice(2)}));
-    a.from = {hue: a.hue + turn(a.hue, b.hue) / 2, deep: (a.deep + b.deep) / 2};
+    a.from = mix(a.tones, b.tones, 0.5);
     a.age = 0;
     insides.delete(idB);
   }
@@ -297,11 +300,8 @@ export function createPainter(canvas, calm = false) {
     if (!b.merge) s.old = null;
     if (s.from) {
       s.age += steps * STEP;
-      // By way of the hues in between: a plain mix of, say, violet and lime is mud.
-      const t = smooth(s.age / BLEND), {hue, deep} = s.from;
-      s.hue = (hue + t * turn(hue, HUES[b.level]) + 360) % 360;
-      s.deep = deep + t * ((DEEP[b.level] ?? 1) - deep);
-      s.tones = t < 1 ? tonesOf(s.hue, s.deep) : TONES[b.level];
+      const t = smooth(s.age / BLEND);
+      s.tones = t < 1 ? milky(s.from, TONES[b.level], t) : TONES[b.level];
       if (t === 1) s.from = null;
     }
     return !s.still || !!s.from;
@@ -597,8 +597,8 @@ export function createPainter(canvas, calm = false) {
     return f;
   }
   const middle = (p, q, light) => {
-    const a = HUES[p.level];
-    return rgb((a + turn(a, HUES[q.level]) / 2 + 360) % 360, 80, light);
+    const a = HUES[p.level], way = (HUES[q.level] - a + 540) % 360 - 180;
+    return rgb((a + way / 2 + 360) % 360, 80, light);
   };
 
   // The two old faces until they meet, then the new one, which grows to its size.
