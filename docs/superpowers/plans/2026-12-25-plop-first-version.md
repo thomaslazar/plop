@@ -84,10 +84,16 @@ The owner picked the feel `gooey` and the goo look `web`. How snuggly the slimes
 
 - [ ] Remove `glue`, `FEELS`, the looks `melt` and `strings`, `GOOS`, their code, tests, buttons and the keys `plop-feel` and `plop-goo`. The numbers of `gooey` become the constants. A sticky world behaves bit for bit as `gooey` does now: prove it once with a hash over whole games against the old build, before any fix below.
 - [ ] Not sticky: slimes do not cling, no goo is drawn. Everything else stays, moulding included. `setSticky` in the middle of a round drops all joins or lets them form again, and wakes the pile. Tests: no threads while off; a finished pile comes to rest, nothing is thrown, tangles or leaves the jar in both settings; switching back and forth in a full jar throws nothing.
-- [ ] All physics tests run sticky with all six seeds, and with one seed not sticky (`runWith`). Restore the 80-drop round in the plop tests (`ENOUGH` 0.6, at most 30 slimes) if `gooey` reaches it.
+- [ ] Trim the physics tests to what protects the player: nothing thrown, tangled, outside the jar or restless; determinism; no travelling through the pile. One or two seeds each, a handful of them not sticky. Delete tests that only pinned tuning numbers or compared feels.
 - [ ] Empty `KNOWN`. Fix what is red with small, local changes. Time box: if a case still fails after about 45 minutes of work on all of them together, leave it in `KNOWN` and describe it. No limit in a safety test gets looser.
 - [ ] The page keeps “Reset” and “Fill jar” and gets “Sticky: on/off”, remembered in `plop-sticky`. Task 6 replaces the buttons.
 - [ ] `node --test`, `node tools/bench.mjs` for both settings, screenshots of a full jar in both, commit.
+
+## Testing from task 5h on
+
+- A test has to catch a breakage that a player would notice or that costs data. No tests for wording, constants, or what another test already covers.
+- The whole suite stays under 15 seconds on the development laptop. Prefer few seeds that differ over many alike. Rules are tested on small worlds, not on whole games.
+- Each task has a time box of about 45 minutes. When it runs out: commit what works, report what is open.
 
 ## Task 6: rules, score, losing, saving
 
