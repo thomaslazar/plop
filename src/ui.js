@@ -7,6 +7,8 @@ import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 import {t, translate} from './lang.js';
+import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSticky, logDrop, logTick, logSpeed,
+  packed, fileOf} from './plays.js';
 
 const VERSION = '0.1.5';  // raise it with every deployment
 const FULL = 40;          // slimes in a filled jar
@@ -23,8 +25,14 @@ const dev = new URLSearchParams(location.search).has('dev');
 // It may be blocked or full: the game goes on without it.
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, value); } catch {} },
+  set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
 };
+// For the round and the best score: the play log makes room if storage is full.
+function keep(key, value) {
+  if (store.set(key, value)) return;
+  try { localStorage.removeItem('plop-plays'); } catch {}
+  store.set(key, value);
+}
 function saved() {
   try {
     const data = JSON.parse(store.get('plop-run')), game = loadGame(data);
@@ -32,7 +40,43 @@ function saved() {
   } catch { return null; }  // broken JSON
 }
 function save() {
-  if (!filled) store.set('plop-run', JSON.stringify({...saveGame(game), record}));
+  if (filled) return;
+  keep('plop-run', JSON.stringify({...saveGame(game), record}));
+  if (plays.on) savePlays();
+}
+
+/* ---------- play log ---------- */
+let plays;
+try { plays = logFrom(JSON.parse(store.get('plop-plays'))); } catch { plays = logFrom(null); }  // broken JSON
+const logged = startCount(0);  // frame times since the last save
+function savePlays() {
+  logSpeed(plays, logged);
+  store.set('plop-plays', packed(plays, PLAYS_MAX));
+}
+// Starts to record the round on screen, if the log is on.
+function recordRound() {
+  if (!plays.on || filled || game.over) return;
+  startRound(plays, game, {at: new Date().toISOString(), build: VERSION});
+  Object.assign(logged, startCount(performance.now()));
+}
+function showLog() {
+  const n = plays.rounds.length;
+  $('log').checked = plays.on;
+  $('logCount').textContent = t('logCount', {n});
+  $('logCount').hidden = !plays.on && !n;
+  $('logButtons').hidden = !n;
+}
+function download() {
+  const ua = navigator.userAgent, first = names => names.find(n => ua.includes(n));
+  const device = [first(['Android', 'iPhone', 'iPad', 'Windows', 'Mac OS', 'Linux']),
+    first(['Firefox', 'Edg', 'Chrome', 'Safari'])].filter(Boolean).join(' ');
+  logSpeed(plays, logged);
+  const {name, text} = fileOf(plays, device, new Date()), file = new File([text], name, {type: 'application/json'});
+  // The share sheet where there is one: an iPhone app from the home screen has no downloads.
+  if (navigator.canShare?.({files: [file]})) return navigator.share({files: [file]}).catch(() => {});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /* ---------- game ---------- */
@@ -56,11 +100,15 @@ function begin(next, beaten = false) {
   if (game.over) end();
 }
 function newRound() {
+  logSpeed(plays, logged);
+  closeRound(plays);
   begin(createGame(Date.now(), sticky));
+  recordRound();
   save();
 }
 
 function release(x) {
+  if (plays.on && !filled) logDrop(plays, game, x);
   if (!drop(game, x)) return;
   showHand();
   save();
@@ -71,11 +119,15 @@ function advance() {
     if (game.drops < FULL && --wait <= 0) { release(chance() * JAR.w); wait = EVERY; }
     step(game.world);
     contacts(game.world);  // so that the time is that of a real jar
-  } else for (const e of tick(game)) {
-    if (e.type === 'merge') painter.join(e.id, e.gone);
-    if (e.type === 'plop') splash(e);
-    if (e.points) { floats.push({x: e.x, y: e.y, points: e.points, age: 0}); showScore(); }
-    if (e.type === 'over') { letGo(); save(); end(); }
+  } else {
+    const events = tick(game);
+    if (plays.on) logTick(plays, game, events);
+    for (const e of events) {
+      if (e.type === 'merge') painter.join(e.id, e.gone);
+      if (e.type === 'plop') splash(e);
+      if (e.points) { floats.push({x: e.x, y: e.y, points: e.points, age: 0}); showScore(); }
+      if (e.type === 'over') { letGo(); save(); end(); }
+    }
   }
   for (const d of droplets) { d.vy += 1500 * STEP; d.x += d.vx * STEP; d.y += d.vy * STEP; }
   if (droplets.length) droplets = droplets.filter(d => d.y < JAR.h);
@@ -118,14 +170,14 @@ function showHand() {
 function showScore() {
   if (game.score > best) {
     best = game.score; record = true;
-    store.set('plop-best', best);
+    keep('plop-best', best);
   }
   $('score').textContent = game.score;
   $('best').textContent = t('best', {n: best});
 }
 
 /* ---------- sheets ---------- */
-const sheets = [$('menu'), $('ask'), $('end')];
+const sheets = [$('menu'), $('ask'), $('wipe'), $('end')];
 // Whether the jar stands still.
 const resting = () => game.over || sideways.matches || sheets.some(s => s.open);
 
@@ -143,8 +195,18 @@ function end() {
 for (const s of sheets) s.addEventListener('close', () => { stale = true; });
 $('menuButton').addEventListener('click', () => {
   $('sticky').checked = sticky;
+  showLog();
   open($('menu'));
 });
+$('log').addEventListener('change', () => {
+  setOn(plays, $('log').checked);
+  recordRound();
+  savePlays();
+  showLog();
+});
+$('download').addEventListener('click', download);
+$('clear').addEventListener('click', () => open($('wipe')));
+$('wiped').addEventListener('click', () => { clearLog(plays); savePlays(); });
 $('again').addEventListener('click', () => open($('ask')));
 $('sure').addEventListener('click', newRound);
 $('end').addEventListener('close', newRound);  // also with Esc: there is nothing to go back to
@@ -152,6 +214,7 @@ $('sticky').addEventListener('change', () => {
   sticky = $('sticky').checked;
   store.set('plop-sticky', sticky ? 'on' : 'off');
   setSticky(game.world, sticky);
+  logSticky(plays, sticky);
   stale = true;
   save(); restart();
 });
@@ -163,8 +226,11 @@ let counts, last = NaN, shown = 0, shownAt = 0;
 function restart() { counts = startCount(performance.now()); }
 
 function count(now, moved, stepping, painting) {
-  countFrame(counts, {now, gap: now - last, moved, stepping, painting});
+  const frame = {now, gap: now - last, moved, stepping, painting};
   last = now;
+  if (plays.on && !filled) countFrame(logged, frame);
+  if (!dev) return;
+  countFrame(counts, frame);
   shown++;
   if (now - shownAt < 500) return;
   const {frames, slow, drawing, physics} = counts;
@@ -220,7 +286,7 @@ function frame(now) {
   for (let i = 0; i < steps && !game.over; i++) advance();
   const middle = performance.now();
   if (changed) paint(steps);
-  if (dev) count(now, moved, middle - start, performance.now() - middle);
+  count(now, moved, middle - start, performance.now() - middle);
 }
 
 translate();
@@ -232,7 +298,9 @@ $('fill').addEventListener('click', () => {
   filled = true; wait = 0;
 });
 const run = saved();
-if (run) begin(run.game, run.record);
-else newRound();
+if (run) {
+  begin(run.game, run.record);
+  if (!resumes(plays, game)) recordRound();
+} else newRound();
 new ResizeObserver(fit).observe(canvas);
 requestAnimationFrame(frame);

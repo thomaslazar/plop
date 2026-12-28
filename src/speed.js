@@ -6,7 +6,7 @@ const WINDOW = 500;
 
 // Counts from scratch. slow, drawing and frames are sums over the frames in which slimes moved: a jar at rest costs
 // nothing and would only water them down. physics is the time per frame in the busiest half second.
-export const startCount = now => ({from: now + SETTLE, frames: 0, slow: 0, drawing: 0, physics: 0});
+export const startCount = now => ({from: now + SETTLE, frames: 0, time: 0, slow: 0, drawing: 0, physics: 0});
 
 // Adds the frame at `now`, `gap` after the last one (NaN if there was none). moved: whether slimes moved in it.
 export function countFrame(c, {now, gap, moved, stepping, painting}) {
@@ -22,6 +22,7 @@ export function countFrame(c, {now, gap, moved, stepping, painting}) {
   c.stepped += stepping;
   if (!(gap > 0)) return;
   c.frames++;
+  c.time += gap;
   c.drawing += painting;
   if (gap > SLOW) c.slow++;
 }

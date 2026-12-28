@@ -21,6 +21,7 @@ Read before changing behaviour:
   `manifest.webmanifest`, `sw.js`, `src/`, `lang/`, `icons/`, `fonts/`, `art/` and `tools/*.html`; dot paths, Markdown
   and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
   8080 and 8081, which the siblings use.
+- Play log report: `node tools/plays.mjs <file> [file ...]`, over logs downloaded from the menu.
 - Test: `node --test` (not `node --test tests/`). Takes about 8 s and has to stay under 15: one or two seeds per test,
   and only tests of what a player would notice, none that pin tuning numbers.
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
@@ -81,10 +82,14 @@ Read before changing behaviour:
     leap to another place glide there (`glide`), and a jar is painted until they have arrived.
   - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
     after a change that no physics step makes.
+- `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` with every save of the round, and
+  only while it is on. The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB,
+  and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise.
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).
   - Storage: `plop-run` (the round and `record`, whether it has beaten the best score; written after each drop, when the
-    page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`).
+    page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`), `plop-plays`
+    (see `src/plays.js`).
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.
@@ -93,11 +98,12 @@ Read before changing behaviour:
   `sw.js` yet. The pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, and where goo may be), `body` (one slime), `pile`, `merge`,
-  `plop`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
+  `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
   games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose
   clocks), `save`. `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
+  `tools/plays.mjs`: play log report.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
 - `.github/pull_request_template.md`: change checklist.
 - The planned code layout is in the spec under "Files".

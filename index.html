@@ -39,6 +39,13 @@
   <button data-t="keepPlaying"></button>
   <button type="button" id="again" class="quiet" data-t="newGame"></button>
   <label><span data-t="sticky"></span><input type="checkbox" role="switch" switch id="sticky"></label>
+  <label><span data-t="log"></span><input type="checkbox" role="switch" switch id="log" aria-describedby="logText"></label>
+  <p id="logText" data-t="logText"></p>
+  <p id="logCount"></p>
+  <div id="logButtons">
+    <button type="button" id="download" class="quiet" data-t="logDownload"></button>
+    <button type="button" id="clear" class="quiet" data-t="logClear"></button>
+  </div>
   <p id="version"></p>
 </form></dialog>
 <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText"><form method="dialog">
@@ -46,6 +53,12 @@
   <p id="askText" data-t="askText"></p>
   <button data-t="keepPlaying"></button>
   <button id="sure" class="quiet" data-t="newGame"></button>
+</form></dialog>
+<dialog id="wipe" aria-labelledby="wipeTitle" aria-describedby="wipeText"><form method="dialog">
+  <h2 id="wipeTitle" data-t="logAsk"></h2>
+  <p id="wipeText" data-t="logAskText"></p>
+  <button data-t="logKeep"></button>
+  <button id="wiped" class="quiet" data-t="logClear"></button>
 </form></dialog>
 <dialog id="end" aria-labelledby="endTitle" aria-describedby="result"><form method="dialog">
   <h2 id="endTitle" data-t="over"></h2>
