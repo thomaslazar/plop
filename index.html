@@ -24,14 +24,35 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- Developer controls of the feel test; their texts move to lang/ or go once there is a real header. -->
 <header>
-  <button id="reset">Reset</button>
-  <button id="fill">Fill jar</button>
-  <button id="sticky"></button>
-  <pre id="readout"></pre>
+  <div><div id="score">0</div><div id="best"></div></div>
+  <span data-t="next"></span>
+  <canvas id="next" role="img"></canvas>
+  <button id="menuButton" data-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
-<canvas id="jar"></canvas>
+<!-- Only with ?dev in the address, and not translated. -->
+<div id="dev" hidden><button id="fill">Fill jar</button><pre id="readout"></pre></div>
+<canvas id="jar" role="img" data-label="jar"></canvas>
+
+<dialog id="menu" aria-labelledby="menuTitle"><form method="dialog">
+  <h2 id="menuTitle" data-t="menu"></h2>
+  <button data-t="keepPlaying"></button>
+  <button type="button" id="again" class="quiet" data-t="newGame"></button>
+  <label><span data-t="sticky"></span><input type="checkbox" role="switch" switch id="sticky"></label>
+  <p id="version"></p>
+</form></dialog>
+<dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText"><form method="dialog">
+  <h2 id="askTitle" data-t="ask"></h2>
+  <p id="askText" data-t="askText"></p>
+  <button data-t="keepPlaying"></button>
+  <button id="sure" class="quiet" data-t="newGame"></button>
+</form></dialog>
+<dialog id="end" aria-labelledby="endTitle" aria-describedby="result"><form method="dialog">
+  <h2 id="endTitle" data-t="over"></h2>
+  <div id="result"><p data-t="score"></p><p id="endScore"></p><p id="endBest"></p></div>
+  <button data-t="newGame"></button>
+</form></dialog>
+<div id="turn" data-t="turn"></div>
 <script type="module" src="src/ui.js"></script>
 </body>
 </html>

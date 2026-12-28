@@ -3,7 +3,7 @@
 An ad-free slime drop-and-merge puzzle for phones. Drop wobbly slimes into a jar, merge two of the same size into a
 bigger one, and keep the pile below the line.
 
-**In development.** So far there is only a prototype for how the slimes feel: <https://thomaslazar.github.io/plop/>.
+**In development.** An early version can be played: <https://thomaslazar.github.io/plop/>.
 To run it locally: `python3 tools/serve.py`, then open <http://localhost:8082>.
 
 ## Docs

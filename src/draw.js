@@ -2,7 +2,7 @@
 // The light inside, the bubbles and the highlight are not painted on: they are worked out in every frame from the live
 // outline, and what is inside swings a little behind the skin.
 
-import {JAR, RADII, STEP, outline, threads, spawnY, landingY, startX, setSize} from './body.js';
+import {JAR, RADII, STEP, outline, threads, spawnY, landingY, startX, setSize, ringRadius} from './body.js';
 
 // Smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint, raspberry.
 const HUES = [190, 332, 47, 268, 80, 3, 216, 27, 158, 338];
@@ -21,6 +21,9 @@ const MOUTH = 0.6;       // how far apart the skins are where the goo in a notch
 const LEAP = 1.5;        // an edge of goo whose end is suddenly further away than this glides there, in jar units
 const GLIDE = 10;        // steps in which most of that is done
 const WAIST = 0.75;      // how thick a thread is in the middle at first, share of its ends
+const PULSE = 1.5;       // beats of the line per second while a lose clock runs
+const RISE = 34;         // how far points float up
+export const FLOAT = 100;  // steps until they are gone
 const TOPLEFT = -2.23;   // direction of the highlight
 const TAU = 2 * Math.PI;
 
@@ -211,7 +214,8 @@ export function sway(s, m, vx, vy, steps) {
 }
 
 /* ---------- the picture ---------- */
-export function createPainter(canvas) {
+// calm: less movement in everything that is not a slime.
+export function createPainter(canvas, calm = false) {
   const g = canvas.getContext('2d', {alpha: false});
   const view = {scale: 1, x: 0, y: 0, ratio: 1};  // CSS pixels per jar unit, and where the rim starts
   const light = TONES.map(gradient), blends = [];
@@ -243,8 +247,9 @@ export function createPainter(canvas) {
     insides.delete(idB);
   }
 
-  // Paints everything, `steps` physics steps after the last time. Returns whether something inside still moves.
-  function paint({world: now, hand, droplets}, steps) {
+  // Paints everything, `steps` physics steps after the last time. `danger` is that of core.js, `time` the steps played,
+  // and floats are the points of merges as {x, y, points, age}. Returns whether something inside still moves.
+  function paint({world: now, hand, droplets, floats, danger, time}, steps) {
     if (now !== world) { world = now; insides = new Map(); strands = new Map(); }
     if (!world.sticky) strands.clear();  // at once, without fading
     const {bodies} = world;
@@ -262,11 +267,13 @@ export function createPainter(canvas) {
     toJar();
     g.lineCap = g.lineJoin = 'round';
     jar();
+    limit(danger.share, time);
     for (const t of strands.values()) web(t);
     for (const b of bodies) slime(b);
-    for (const b of bodies) faces(b);
+    for (const b of bodies) faces(b, danger.ids.includes(b.id));
     splash(droplets);
     hanging(hand);
+    for (const f of floats) points(f);
     return moving || growing || gliding;
   }
   const base = () => g.setTransform(1, 0, 0, 1, 0, 0);
@@ -303,6 +310,16 @@ export function createPainter(canvas) {
     g.lineTo(JAR.w + o, 0);
     g.fillStyle = INSIDE; g.fill();
     g.strokeStyle = GLASS; g.lineWidth = 5; g.stroke();
+  }
+
+  // The line. While a lose clock runs it pulses, faintly at first: many clocks stop again soon.
+  function limit(share, time) {
+    const beat = Math.min(1, 4 * share) * (calm ? 1 : 0.5 - 0.5 * Math.cos(TAU * PULSE * time * STEP));
+    g.setLineDash([5, 8]);
+    g.globalAlpha = 0.55 + 0.45 * beat; g.strokeStyle = AIM; g.lineWidth = 1.6 + 2.4 * beat;
+    g.beginPath(); g.moveTo(8, JAR.line); g.lineTo(JAR.w - 8, JAR.line); g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = 1;
   }
 
   // A smooth curve that touches the middle of every edge.
@@ -579,19 +596,20 @@ export function createPainter(canvas) {
   };
 
   // The two old faces until they meet, then the new one, which grows to its size.
-  function faces(b) {
+  function faces(b, worried) {
     const {x, y, level, merge: m} = b, {old, size} = sizes(b), s = insides.get(b.id), [lx, ly] = offset(s, size);
     if (m && length(m.ax - m.bx, m.ay - m.by) > 1.2 * old) {
       const was = m.plop ? level : level - 1;
-      face(m.ax, m.ay, old, was); face(m.bx, m.by, old, was);
+      face(m.ax, m.ay, old, was, old, worried); face(m.bx, m.by, old, was, old, worried);
     } else {
       const p = outline(b), fx = x + lx / 2, fy = y + ly / 2;
-      face(fx, fy, size, level, Math.min(reach(p, fx, fy, 1, 0, 2 * size), reach(p, fx, fy, -1, 0, 2 * size)));
+      const room = Math.min(reach(p, fx, fy, 1, 0, 2 * size), reach(p, fx, fy, -1, 0, 2 * size));
+      face(fx, fy, size, level, room, worried);
     }
   }
 
-  // One mood per size, always upright. room: from x to the nearer side of the skin.
-  function face(x, y, r, level, room = r) {
+  // One mood per size, always upright, but above the line all look worried. room: from x to the nearer side of the skin.
+  function face(x, y, r, level, room = r, worried = false) {
     const u = r * (1 + Math.max(0, 25 - r) / 60);  // the small ones get bigger faces, to be readable
     const e = Math.max(0.24 * u, Math.min(0.36 * u * Math.min(1.15, room / r), (0.94 * room - 0.14 * u) / 1.5));
     const eye = 0.1 * u, w = 0.12 * u;
@@ -605,7 +623,7 @@ export function createPainter(canvas) {
     for (const s of [-1, 1]) dot(x + 1.5 * s * e, m, 0.14 * u, 0.09 * u);
     g.fillStyle = CHEEK[level]; g.fill();
     // Eyes: open, happy or sleepy.
-    const eyes = ['oo', 'hh', 'oo', 'ss', 'oh', 'oo', 'hh', 'oo', 'ss', 'hh'][level], open = [];
+    const eyes = worried ? 'oo' : ['oo', 'hh', 'oo', 'ss', 'oh', 'oo', 'hh', 'oo', 'ss', 'hh'][level], open = [];
     g.fillStyle = g.strokeStyle = INK[level];
     g.lineWidth = Math.max(1.1, 0.055 * u);
     g.beginPath();  // everything filled
@@ -614,8 +632,9 @@ export function createPainter(canvas) {
       open.push(x + (2 * i - 1) * e);
       dot(open.at(-1), y, eye, 1.15 * eye);
     }
-    if (level === 0 || level === 5) dot(x, m + 0.5 * w, 0.6 * w, 0.75 * w);  // surprised
-    if (level === 1 || level === 6 || level === 9) arc(x, m - 0.2 * w, 1.3 * w, 0, Math.PI);  // laughing
+    const mouth = worried ? null : level;
+    if (mouth === 0 || mouth === 5) dot(x, m + 0.5 * w, 0.6 * w, 0.75 * w);  // surprised
+    if (mouth === 1 || mouth === 6 || mouth === 9) arc(x, m - 0.2 * w, 1.3 * w, 0, Math.PI);  // laughing
     g.fill();
     g.beginPath();  // everything drawn as a line
     for (const i of [0, 1]) {
@@ -623,9 +642,15 @@ export function createPainter(canvas) {
       if (eyes[i] === 'h') arc(at, y + 0.4 * eye, eye, 1.1 * Math.PI, 1.9 * Math.PI);
       if (eyes[i] === 's') arc(at, y - 0.3 * eye, eye, 0.1 * Math.PI, 0.9 * Math.PI);
     }
-    if (level === 2 || level === 7) for (const s of [-1, 1]) arc(x + 0.7 * s * w, m, 0.7 * w, 0, Math.PI);  // a cat’s
-    if (level === 3) arc(x, m, 0.6 * w, 0, Math.PI);
-    if (level === 4 || level === 8) arc(x, m - 0.6 * w, 1.2 * w, 0.15 * Math.PI, 0.85 * Math.PI);
+    if (mouth === 2 || mouth === 7) for (const s of [-1, 1]) arc(x + 0.7 * s * w, m, 0.7 * w, 0, Math.PI);  // a cat’s
+    if (mouth === 3) arc(x, m, 0.6 * w, 0, Math.PI);
+    if (mouth === 4 || mouth === 8) arc(x, m - 0.6 * w, 1.2 * w, 0.15 * Math.PI, 0.85 * Math.PI);
+    if (worried) {
+      arc(x, m + 1.1 * w, 1.1 * w, 1.2 * Math.PI, 1.8 * Math.PI);
+      for (const s of [-1, 1]) {  // brows, up in the middle
+        g.moveTo(x + s * (e - 0.9 * eye), y - 2.5 * eye); g.lineTo(x + s * (e + 1.1 * eye), y - 1.6 * eye);
+      }
+    }
     g.stroke();
     if (!open.length) return;
     g.beginPath();
@@ -644,6 +669,36 @@ export function createPainter(canvas) {
     g.fillStyle = 'rgba(255,255,255,.85)'; g.fill();
   }
 
+  // The points of a merge, on their way up.
+  function points({x, y, points: n, age}) {
+    const t = age / FLOAT;
+    g.globalAlpha = 1 - smooth(2 * t - 1);
+    g.font = `800 ${16 + Math.min(16, n / 4)}px system-ui, sans-serif`; g.textAlign = 'center';
+    g.strokeStyle = '#FFF'; g.lineWidth = 4; g.fillStyle = INK[9];
+    x = Math.min(Math.max(x, 25), JAR.w - 25); y -= calm ? 0 : RISE * t * (2 - t);
+    g.strokeText(`+${n}`, x, y); g.fillText(`+${n}`, x, y);
+    g.globalAlpha = 1;
+  }
+
+  // A slime at rest that is not in the jar.
+  function single(level, x, y) {
+    const r = RADII[level], p = round[level].map((v, i) => v + (i % 2 ? y : x));
+    goo(p, x, y, r, [r, 0, r], TONES[level]);
+    wet(p, x, y, r, [0, 0, r, 0, r], level, 1);
+    face(x, y, r, level);
+  }
+
+  // For a canvas of its own, `size` CSS pixels wide and high: nothing but one slime, which may be the biggest that drops.
+  function show(level, size, ratio) {
+    canvas.width = canvas.height = Math.round(size * ratio);
+    Object.assign(view, {scale: (size / 2 - 1) / ringRadius(RADII[4], 20), ratio, x: size / 2, y: size / 2});
+    base();
+    g.fillStyle = PAGE[0]; g.fillRect(0, 0, canvas.width, canvas.height);
+    toJar();
+    g.lineCap = g.lineJoin = 'round';
+    single(level, 0, 0);
+  }
+
   function hanging(hand) {
     const {level} = hand, r = RADII[level], x = startX(level, hand.x);
     // Right above the last one while that is still in the way, but always in sight.
@@ -659,11 +714,8 @@ export function createPainter(canvas) {
       g.beginPath(); dot(x, end, r); g.stroke();
       g.globalAlpha = 1;
     }
-    const p = round[level].map((v, i) => v + (i % 2 ? y : x));
-    goo(p, x, y, r, [r, 0, r], TONES[level]);
-    wet(p, x, y, r, [0, 0, r, 0, r], level, 1);
-    face(x, y, r, level);
+    single(level, x, y);
   }
 
-  return {view, fit, join, paint};
+  return {view, fit, join, paint, show};
 }

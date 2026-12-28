@@ -13,6 +13,9 @@ const near = (got, want, by = 0.05) => {
   got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < by, `${got} is not ${want}`));
 };
 
+// What a picture needs besides slimes: nothing falls, floats or is above the line.
+const REST = {hand: {level: 0, x: 100}, droplets: [], floats: [], danger: {share: 0, ids: []}, time: 0};
+
 test('the ellipse of an outline has its size, its proportions and its lean', () => {
   near(ellipse(ring(20, 20, 0, 50, 90), 50, 90), [20, 0, 20]);
   near(ellipse(ring(30, 10, 0, 50, 90), 50, 90), [30, 0, 10]);
@@ -58,7 +61,7 @@ test('bridges between slimes at rest do not ask to be painted again', () => {
   const painter = createPainter({getContext: () => g}), world = createWorld();
   for (const [level, x] of [[4, 60], [2, 115], [5, 180]]) addBody(world, level, x, JAR.h - RADII[level], 0);
   painter.fit(375, 500, 2);
-  const paint = steps => painter.paint({world, hand: {level: 0, x: 100}, droplets: []}, steps);
+  const paint = steps => painter.paint({world, ...REST}, steps);
   run(world, 5);
   assert.equal(paint(1), true);  // they still grow
   for (let i = 0; i < 600; i++) paint(2);
@@ -91,7 +94,7 @@ function recorder() {
   painter.fit(375, 500, 2);
   return {join: painter.join, paint(world, steps = 1) {
     calls = [];
-    const moving = painter.paint({world, hand: {level: 0, x: 100}, droplets: []}, steps);
+    const moving = painter.paint({world, ...REST}, steps);
     const count = name => calls.filter(c => c.name === name).length;
     return {calls, moving, goo: count('bezierCurveTo'), fills: count('fill')};
   }};

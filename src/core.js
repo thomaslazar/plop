@@ -98,7 +98,8 @@ function watch({world, clocks}) {
   return late;
 }
 
-// How close the round is to its end: the share of the longest clock, 0 to 1, and the ids of the slimes whose clock runs.
+// How close the round is to its end: the share of the longest clock, 0 to 1, and the ids of the slimes above the line,
+// among them those that have only just come back below it.
 export function danger({clocks}) {
   const ids = Object.keys(clocks).map(Number);
   return {share: Math.min(1, Math.max(0, ...ids.map(id => clocks[id].up / LOSE))), ids};

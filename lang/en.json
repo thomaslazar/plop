@@ -1,0 +1,17 @@
+{
+  "best": "Best {n}",
+  "next": "Next",
+  "nextSize": "Next slime: size {n}",
+  "jar": "Slime jar",
+  "menu": "Menu",
+  "keepPlaying": "Keep playing",
+  "newGame": "New game",
+  "sticky": "Sticky slimes",
+  "version": "Version {v}",
+  "ask": "Start a new game?",
+  "askText": "The round you’re playing will be gone. Your best score stays.",
+  "over": "The jar is full",
+  "score": "Score",
+  "newBest": "New best score!",
+  "turn": "Turn your phone upright to play."
+}
