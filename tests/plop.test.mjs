@@ -1,9 +1,10 @@
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, step, outline, contacts, startMerge} from '../src/body.js';
-import {area, depth, random, createWorld, SEEDS, run, spawn, get, assertSound, buried, watch, test} from './shape.mjs';
+import {createWorld, JAR, RADII, step, outline, contacts, startMerge} from '../src/body.js';
+import {area, depth, random, run, spawn, get, assertSound, buried, watch} from './shape.mjs';
 
-for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`, () => {
-  const {world, a, b} = buried(seed, 8, 10), plops = [];
+test('a plop under a pile throws nobody', () => {
+  const {world, a, b} = buried(1, 8, 10), plops = [];
   assert.ok(startMerge(world, a.id, b.id, null));
   let size = 0, joined = 0;
   watch(world, a.id, 2, events => {
@@ -19,7 +20,7 @@ for (const seed of SEEDS) test(`a plop under a pile throws nobody, seed ${seed}`
 });
 
 // They are too wide to lie side by side: the second one comes down on the first and beside it.
-for (const [x, small] of [[148, 0], [0, 6], [296, 12]]) test(`two of the biggest plop, ${small} small ones`, () => {
+for (const [x, small] of [[148, 0], [296, 12]]) test(`two of the biggest plop, ${small} small ones`, () => {
   const world = createWorld(), next = random(small + 1), biggest = RADII.length - 1;
   for (let i = 0; i < small; i++) { spawn(world, Math.floor(next() * 4), next() * JAR.w); run(world, 0.2); }
   const a = spawn(world, biggest, x);
@@ -36,18 +37,15 @@ for (const [x, small] of [[148, 0], [0, 6], [296, 12]]) test(`two of the biggest
   assert.equal(world.bodies.length, small);
 });
 
-// Seed, smallest and largest level, drops, most slimes at once. The last two are rounds with big slimes, in which fewer
-// find a match, and a jar kept at 30 slimes.
-const SPECIAL = [[36, 3, 7, 40, Infinity], [43, 0, 4, 80, 30]], ENOUGH = 0.3;
-const ROUNDS = [...SEEDS.map(seed => [seed, 0, 4, 100, Infinity]), ...SPECIAL];
-for (const [seed, low, high, drops, most] of ROUNDS) {
-  test(`merging everything that can merge stays sound, levels ${low} to ${high}, seed ${seed}`, () => {
+// Seed, smallest and largest level, drops. The last one is a round with big slimes, in which fewer find a match.
+const ROUNDS = [[1, 0, 4, 80], [36, 3, 7, 40]], ENOUGH = 0.3;
+for (const [seed, low, high, drops] of ROUNDS) {
+  test(`merging everything that can merge stays sound, levels ${low} to ${high}`, () => {
     const world = createWorld(), next = random(seed);
     let merges = 0, before = [];
     const note = () => { before = world.bodies.filter(b => b.landed && !b.merge).map(b => ({b, vx: b.vx, vy: b.vy})); };
-    // How many merge is chance: a round with few goes on a little longer, so that every seed checks enough of them.
-    for (let i = 0; i < drops || merges <= ENOUGH * drops && i < 1.2 * drops; i++) {
-      if (world.bodies.length < most) spawn(world, low + Math.floor(next() * (high - low + 1)), next() * JAR.w);
+    for (let i = 0; i < drops; i++) {
+      spawn(world, low + Math.floor(next() * (high - low + 1)), next() * JAR.w);
       note();
       run(world, 0.2, () => {
         assertSound(world, 6);

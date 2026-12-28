@@ -1,23 +1,6 @@
 // Helpers for the physics tests: measures of an outline, given as flat x, y, and worlds full of slimes.
 import assert from 'node:assert/strict';
-import nodeTest, {describe} from 'node:test';
-import * as body from '../src/body.js';
-import {JAR, RADII, STEP, addBody, step, outline, contacts, spawnY} from '../src/body.js';
-
-// The feel that createWorld makes worlds of. Files like gooey.test.mjs run the tests of other files with their own.
-export let feel = 'glue';
-export const createWorld = () => body.createWorld(feel);
-
-// Known failures of the prototype, rare and hardly visible in play. They still run and show up as todo, but do not
-// fail the suite. Fix them and empty this list once the feel is picked.
-const KNOWN = [
-  'glue: 20 drops in 20 steps at 5, seed 6',
-  'glue: 40 slimes come to rest without tangling, seed 2',
-  'glue: merging everything that can merge stays sound, levels 0 to 4, seed 3',
-  'glue: merging everything that can merge stays sound, levels 0 to 4, seed 43',
-  'gooey: a finished pile falls asleep, seed 511',
-];
-export const test = (name, fn) => nodeTest(name, {todo: KNOWN.includes(`${feel}: ${name}`)}, fn);
+import {JAR, RADII, STEP, createWorld, addBody, step, outline, contacts, spawnY} from '../src/body.js';
 
 export function box(p) {
   let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
@@ -57,18 +40,6 @@ export function crosses(p) {
     if (side(i, i2, j) * side(i, i2, j2) <= 0 && side(j, j2, i) * side(j, j2, i2) <= 0) return true;
   }
   return false;
-}
-// Sharpest corner of the outline, in degrees; inward is negative.
-export function bends(p) {
-  const n = p.length;
-  let min = Infinity, max = -Infinity;
-  for (let i = 0; i < n; i += 2) {
-    const a = (i + n - 2) % n, c = (i + 2) % n;
-    const ux = p[i] - p[a], uy = p[i + 1] - p[a + 1], vx = p[c] - p[i], vy = p[c + 1] - p[i + 1];
-    const d = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180 / Math.PI;
-    min = Math.min(min, d); max = Math.max(max, d);
-  }
-  return {min, max};
 }
 export function assertInside(p) {
   const e = 1e-6, c = JAR.corner;
@@ -118,24 +89,6 @@ export function overlap(world) {
   return most;
 }
 
-// The stretch of p that touches q, from its first touching place to its last: its length and the widest gap in it.
-export function sharedEdge(p, q, touch) {
-  const gaps = [];
-  for (let i = 0, h = p.length - 2; i < p.length; h = i, i += 2) {
-    const dx = p[i] - p[h], dy = p[i + 1] - p[h + 1], count = Math.ceil(Math.hypot(dx, dy));
-    for (let k = 0; k < count; k++) gaps.push(distance(p[h] + dx * k / count, p[h + 1] + dy * k / count, q));
-  }
-  // The longest way round without touching is the outside, the rest is shared.
-  const n = gaps.length, first = gaps.findIndex(d => d <= touch);
-  if (first < 0) return {length: 0, gap: Infinity};
-  let last = first, from = first, free = 0;
-  for (let k = first + 1; k <= first + n; k++) if (gaps[k % n] <= touch) {
-    if (k - last > free) { free = k - last; from = k % n; }
-    last = k;
-  }
-  const shared = Array.from({length: n - free + 1}, (_, k) => gaps[(from + k) % n]);
-  return {length: shared.length, gap: Math.max(...shared)};
-}
 // Distance from a place to an outline.
 export function distance(x, y, q) {
   let near = Infinity;
@@ -148,13 +101,6 @@ export function distance(x, y, q) {
 }
 
 export const seconds = s => Math.round(s / STEP);
-export let SEEDS = [1, 2, 3, 4, 5, 6];
-// Runs test files with another feel and, to save time, fewer seeds.
-export function runWith(name, ...files) {
-  feel = name;
-  SEEDS = [1];
-  describe(name, async () => { for (const file of files) await import(`./${file}.test.mjs`); });
-}
 
 export function run(world, s, each = () => {}) {
   const events = [];
@@ -194,8 +140,8 @@ export function buried(seed, level, count) {
   }
 }
 // Whether a slime gets through between two that nothing can move, `gap` of its diameter apart, with others on top.
-export function passes(level, gap, load, name = feel) {
-  const world = body.createWorld(name), r = RADII[level], y = 230, off = RADII[7] + gap * r;
+export function passes(level, gap, load) {
+  const world = createWorld(), r = RADII[level], y = 230, off = RADII[7] + gap * r;
   const posts = [-off, off].map(x => {
     const b = addBody(world, 7, JAR.w / 2, y, 0);
     b.x += x;

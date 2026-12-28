@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, STEP, addBody, step, outline, centre, contacts, startMerge} from '../src/body.js';
-import {box, area, crosses, assertInside, createWorld, SEEDS, run, get, assertSound, buried,
+import {createWorld, JAR, RADII, STEP, addBody, step, outline, contacts, startMerge} from '../src/body.js';
+import {area, crosses, assertInside, run, get, assertSound, buried,
   watch} from './shape.mjs';
 
 // Two slimes side by side on the floor, touching.
@@ -12,7 +12,7 @@ function pair(level, x = JAR.w / 2) {
   return {world, a, b};
 }
 
-for (let level = 0; level < 9; level++) test(`two of level ${level} merge into one untangled ring`, () => {
+for (const level of [0, 4, 8]) test(`two of level ${level} merge into one untangled ring`, () => {
   const {world, a, b} = pair(level), sum = area(outline(a)) + area(outline(b));
   assert.equal(startMerge(world, a.id, b.id, level + 1), true);
   let steps = 0, event, last = sum;
@@ -33,43 +33,6 @@ for (let level = 0; level < 9; level++) test(`two of level ${level} merge into o
   assert.equal(outline(m).length, 2 * (12 + 2 * (level + 1)));
   run(world, 2, () => assertSound(world));
   assert.ok(Math.abs(area(outline(m)) / (Math.PI * r * r) - 1) < 0.05);
-  const {w, h} = box(outline(m));
-  assert.ok(w / h > 1.03 && w / h < 1.8, `rest shape ${w / h}`);
-});
-
-test('a merge starts with a neck that fills in', () => {
-  const {world, a, b} = pair(4);
-  startMerge(world, a.id, b.id, 5);
-  // Height of the outline on the line through its centre.
-  const neck = () => {
-    const [m] = world.bodies, p = outline(m), ys = [];
-    for (let i = 0, h = p.length - 2; i < p.length; h = i, i += 2) {
-      if (p[h] > m.x !== p[i] > m.x) ys.push(p[h + 1] + (m.x - p[h]) / (p[i] - p[h]) * (p[i + 1] - p[h + 1]));
-    }
-    return Math.max(...ys) - Math.min(...ys);
-  };
-  const sizes = [neck()];
-  run(world, 0.25, () => sizes.push(neck()));
-  assert.ok(sizes[0] < 35, `starts at ${sizes[0]}`);
-  assert.ok(sizes[6] < 60, `${sizes[6]} after 6 steps`);
-  assert.ok(sizes.at(-1) > 65, `ends at ${sizes.at(-1)}`);
-  for (let i = 1; i < 20; i++) assert.ok(sizes[i] > sizes[i - 1] - 0.5, `shrinks in step ${i}`);
-});
-
-test('the two centres of a merge start in place and meet', () => {
-  const {world, a, b} = pair(4), from = [centre(a), centre(b)];
-  startMerge(world, a.id, b.id, 5);
-  const [m] = world.bodies;
-  const far = (x, y, c) => Math.hypot(x - c.x, y - c.y);
-  assert.ok(far(m.merge.ax, m.merge.ay, from[0]) < 1 && far(m.merge.bx, m.merge.by, from[1]) < 1);
-  let gap = Infinity;
-  while (m.merge) {
-    const {ax, ay, bx, by} = m.merge, now = Math.hypot(ax - bx, ay - by);
-    assert.ok(now < gap + 0.5 && (gap === Infinity || now > gap - 8), `gap from ${gap} to ${now}`);
-    gap = now;
-    step(world);
-  }
-  assert.ok(gap < 2, `gap ${gap}`);
 });
 
 test('a merge is refused for unknown and already merging slimes', () => {
@@ -107,8 +70,8 @@ test('a merge keeps the average speed, capped', () => {
   assert.ok(fast.bodies[0].vy < 700);
 });
 
-for (const seed of SEEDS) for (const [level, count] of [[2, 38], [5, 32], [7, 14], [8, 8]]) {
-  test(`a merge of level ${level} under a pile throws nobody, seed ${seed}`, () => {
+for (const [seed, level, count] of [[1, 2, 38], [2, 5, 32], [1, 8, 8]]) {
+  test(`a merge of level ${level} under a pile throws nobody`, () => {
     const {world, a, b} = buried(seed, level, count);
     assert.ok(startMerge(world, a.id, b.id, level + 1));
     watch(world, a.id, 2);

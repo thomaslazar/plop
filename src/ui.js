@@ -1,7 +1,7 @@
 // The feel test: one plain jar with dropping, merging and a speed readout. No score, no losing, no saving yet.
 
-import {JAR, RADII, STEP, FEELS, createWorld, addBody, step, contacts, startMerge, spawnY} from './body.js';
-import {GOOS, createPainter} from './draw.js';
+import {JAR, RADII, STEP, createWorld, addBody, step, contacts, startMerge, spawnY} from './body.js';
+import {createPainter} from './draw.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
@@ -33,15 +33,7 @@ function pick(next) {
   return level;
 }
 
-// Storage may be blocked.
-const stored = (key, names, other) => {
-  try { const name = localStorage.getItem(key); if (names.includes(name)) return name; } catch {}
-  return other;
-};
-const store = (key, name) => { try { localStorage.setItem(key, name); } catch {} };
-const after = (names, name) => names[(names.indexOf(name) + 1) % names.length];
-let feel = stored('plop-feel', Object.keys(FEELS), 'glue'), goo = stored('plop-goo', GOOS, GOOS[0]);
-export let world = createWorld(feel);  // exported for checks with tools/shot.mjs
+export let world = createWorld();  // exported for checks with tools/shot.mjs
 const hand = {level: pick(draw), x: JAR.w / 2};
 let droplets = [], merging = true, filling = false, wait = 0;
 
@@ -86,7 +78,7 @@ function fit() {
   paint(0);  // a resized canvas is empty
 }
 
-function paint(steps) { stale = painter.paint({world, hand, droplets, look: goo}, steps); }
+function paint(steps) { stale = painter.paint({world, hand, droplets}, steps); }
 
 /* ---------- readout ---------- */
 // Counted since the last press of a button and only while slimes move (see speed.js), because Safari's clock is too
@@ -130,27 +122,12 @@ for (const [name, type] of Object.entries(TOUCHES)) canvas.addEventListener(name
 const letGo = () => { stale = true; aim(hand, {type: 'cancel', id: hand.finger}); };
 
 function newRound() {
-  world = createWorld(feel);
+  world = createWorld();
   droplets = []; merging = true; filling = false;
   letGo(); restart();
 }
 $('reset').addEventListener('click', newRound);
 $('fill').addEventListener('click', () => { merging = false; filling = true; wait = 0; restart(); });
-const showFeel = () => { $('feel').textContent = `Feel: ${feel}`; };
-$('feel').addEventListener('click', () => {
-  feel = after(Object.keys(FEELS), feel);
-  store('plop-feel', feel);
-  showFeel(); newRound();
-});
-showFeel();
-// Another look needs no new round, only a new picture.
-const showGoo = () => { $('goo').textContent = `Goo: ${goo}`; stale = true; };
-$('goo').addEventListener('click', () => {
-  goo = after(GOOS, goo);
-  store('plop-goo', goo);
-  showGoo(); restart();
-});
-showGoo();
 
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());
