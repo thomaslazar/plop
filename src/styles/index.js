@@ -4,9 +4,10 @@
 import {cat} from './cat.js';
 import {clouds} from './clouds.js';
 import {diary} from './diary.js';
+import {goo} from './goo.js';
 import {sweets} from './sweets.js';
 
-export const STYLES = [sweets, clouds, cat, diary];
+export const STYLES = [sweets, clouds, goo, cat, diary];
 
 // The style of that name, the jar cat for anything unknown.
 export const styleOf = id => STYLES.find(s => s.id === id) ?? cat;

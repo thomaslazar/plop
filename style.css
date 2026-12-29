@@ -140,3 +140,12 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 [data-style=clouds] #coming{transform:translateY(3px);padding-top:52px}
 [data-style=clouds] .crown{left:-16px;width:calc(100% + 32px);height:calc(100% + 16px)}
 [data-style=clouds] dialog form{box-shadow:none}
+/* Goo: the menu button and the next slime sit in two equal drops, each with its name under it. */
+[data-style=goo] #sign{transform:translateY(calc(var(--head)*.2 - 1px))}
+[data-style=goo] #score{font-size:calc(var(--head)*.53);color:var(--on);-webkit-text-stroke:0}
+[data-style=goo] :is(#best,#coming){color:var(--on)}
+[data-style=goo] #menuButton{transform:translateY(calc(var(--head)*.3 - 15px));color:var(--on)}
+[data-style=goo] #menuButton::after{content:attr(aria-label);position:absolute;top:55px;left:0;right:0;font-size:14px;
+  line-height:16px}
+[data-style=goo] #coming{transform:translate(12.5px,calc(var(--head)*.3 - 10px))}
+[data-style=goo] .crown{z-index:1}
