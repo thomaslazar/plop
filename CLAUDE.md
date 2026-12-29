@@ -103,6 +103,9 @@ Read before changing behaviour:
   menu, and `styleOf(id)`. A new style goes into that list and `SHELL`; its name is in `lang/`, and what it changes in
   header and sheets (`--font`, `--card`, `--thick` ...) under `[data-style=id]` in `style.css`. The script in
   `index.html` sets that too before the first picture.
+  - What follows the hanging slime takes its box from `trail`: down to the rim, and the lower it starts, the cheaper.
+  - `sweets.js`: the sweet shop. The awning begins under the strip at the top edge, so the whole header hangs lower
+    there. The shelves come only on pages with room for them.
   - `cat.js`: the jar cat. Its mouth stays above `HANG`, the room for the biggest slime that drops.
   - `diary.js`: the sticker diary. Its page has the one colour of the strip at the top edge. The digits of Patrick Hand
     differ in width, so with a `font` each digit of the score is an element of its own.

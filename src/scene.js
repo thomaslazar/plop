@@ -51,6 +51,12 @@ export function slots({row, scale, x}) {
   return RADII.map((_, i) => ({x: x - 5 + w * (i + 0.5), y: row.y + row.h / 2, w}));
 }
 
+// For `parts`: the box, from y = `from` down to the rim, of what goes with the slime that hangs, wherever that is.
+export function trail({w, scale, y}, from, hang) {
+  return {box: [0, from, w, y - RADII[0] * scale / 2 - from],
+    key: hang && `${hang.x.toFixed(1)} ${hang.y.toFixed(1)} ${hang.r}`};
+}
+
 /* ---------- drawing helpers ---------- */
 const TAU = 2 * Math.PI;
 // Calls draw with x, y as the origin, turned and k times as big.
@@ -62,6 +68,8 @@ export function fill(g, theme, colour, edge) {
   g.fillStyle = colour; g.fill();
   if (edge) { g.strokeStyle = edge; g.lineWidth = theme.outline || 2; g.stroke(); }
 }
+// The colour of the line round scenery, 0 in themes without.
+export const line = theme => theme.outline ? theme.ui.ink : 0;
 export function oval(g, x, y, a, b = a) { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); }
 // A box with round corners, those at the top and those at the bottom.
 export function box(g, x, y, w, h, top, bottom = top) {

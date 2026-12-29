@@ -2,13 +2,11 @@
 
 import {JAR} from '../body.js';
 import {wall} from '../draw.js';
-import {fill, at, box, bars, star, heart, glass, spots, slots} from '../scene.js';
+import {fill, line, at, box, bars, star, heart, glass, spots, slots, trail} from '../scene.js';
 
 const WHITE = '#FFF';           // photos and the edges of stickers are white in every theme
 const SHADE = 'rgba(26,16,40,.15)';  // round what lies on the page, instead of a shadow, which would cost a blur
 const DOTS = 20, STRIPE = 12;   // px from dot to dot on the page, and from stripe to stripe on a tape
-
-const line = theme => theme.outline ? theme.ui.ink : 0;
 
 // Washi tape round the origin.
 function tape(g, colour, w, h = 18) {
@@ -114,10 +112,7 @@ export const diary = {
   },
 
   // The lines move with the slime, which hangs anywhere between the header and the rim.
-  parts({w, top, head, y}, {hang}) {
-    const key = hang && `${hang.x.toFixed(1)} ${hang.y.toFixed(1)} ${hang.r}`;
-    return [{box: [0, top + head, w, y - top - head], key}];
-  },
+  parts: (place, {hang}) => [trail(place, place.top + place.head, hang)],
 
   crown(g, theme, w, y) {
     const {second, accent, main} = theme.ui;

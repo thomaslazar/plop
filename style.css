@@ -127,3 +127,9 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 [data-style=diary] #coming{transform:translateY(9px) rotate(.06rad);transform-origin:25.5px 41px}
 [data-style=diary] #coming span{color:#55304A;font-size:17px}
 [data-style=diary] .crown{z-index:1}
+/* The sweet shop: the header hangs lower, under the awning. */
+[data-style=sweets]{--card:28px}
+[data-style=sweets] :is(#menuButton,#sign,#coming){transform:translateY(calc(var(--head)*.3 + 2px))}
+[data-style=sweets] #coming{padding-top:50px}
+[data-style=sweets] #score{font-size:calc(var(--head)*.53);-webkit-text-stroke:0}
+[data-style=sweets] .crown{z-index:1}

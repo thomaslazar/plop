@@ -1,7 +1,7 @@
 // The jar cat: it sits behind the jar with its paws on the rim and watches the slime that hangs in front of it.
 
 import {JAR} from '../body.js';
-import {HANG, fill, at, oval, box, bars, glass, spots} from '../scene.js';
+import {HANG, fill, line, at, oval, box, bars, glass, spots} from '../scene.js';
 
 const INKY = '#40263A', DEEP = '#17153F';  // its eyes, in light themes and in dark ones
 const SMILE = 55;  // from the top of the head to under the mouth
@@ -125,7 +125,7 @@ export const cat = {
       for (const d of [-9, 9]) { g.moveTo(d, 6); g.lineTo(d, 16); }
       g.stroke();
     });
-    const {menu, next} = spots(place), edge = theme.outline ? theme.ui.ink : 0;
+    const {menu, next} = spots(place), edge = line(theme);
     at(g, menu.x, menu.y + 7, 1, 0, () => paw(g, theme, edge));
     at(g, next.x, next.y, 1, 0, () => fish(g, theme, edge));
   },

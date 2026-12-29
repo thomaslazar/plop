@@ -3,8 +3,9 @@
 
 import {cat} from './cat.js';
 import {diary} from './diary.js';
+import {sweets} from './sweets.js';
 
-export const STYLES = [cat, diary];
+export const STYLES = [sweets, cat, diary];
 
 // The style of that name, the jar cat for anything unknown.
 export const styleOf = id => STYLES.find(s => s.id === id) ?? cat;
