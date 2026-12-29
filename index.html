@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#FFF7F2">
+<meta name="theme-color" content="#FFF1F5">
 <title>Plop</title>
 <meta name="description" content="An ad-free slime drop-and-merge puzzle. No ads, no accounts.">
 <meta property="og:type" content="website">
@@ -33,15 +33,15 @@ try {
 </head>
 <body>
 <div id="topbar" aria-hidden="true"></div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="jar" role="img" data-label="jar"></canvas>
 <header>
-  <div><div id="score">0</div><div id="best"></div></div>
-  <span data-t="next"></span>
-  <canvas id="next" role="img"></canvas>
-  <button id="menuButton" data-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="menuButton" data-label="menu"><svg viewBox="-29 -38 58 62" aria-hidden="true"><g class="main"><ellipse cx="-18" cy="-19" rx="7.5" ry="8" transform="rotate(-25 -18 -19)"/><ellipse cy="-28" rx="7.5" ry="8.5"/><ellipse cx="18" cy="-19" rx="7.5" ry="8" transform="rotate(25 18 -19)"/><ellipse rx="25" ry="22"/></g><path class="lines" d="M-8-6H8M-8 0H8M-8 6H8"/></svg></button>
+  <div id="score">0</div><div id="best"></div>
+  <div id="fish"><svg viewBox="-32 -24 70 48" aria-hidden="true"><path class="second" d="M17 0 35-15Q29 0 35 15Z"/><ellipse class="second" cx="-3" rx="28" ry="23"/><circle class="paper" cx="-6.5" r="19"/></svg><canvas id="next" role="img"></canvas><span data-t="next"></span></div>
 </header>
 <!-- Only with ?dev in the address, and not translated. -->
 <div id="dev" hidden><button id="fill">Fill jar</button><pre id="readout"></pre></div>
-<canvas id="jar" role="img" data-label="jar"></canvas>
 
 <dialog id="menu" aria-labelledby="menuTitle"><form method="dialog">
   <h2 id="menuTitle" data-t="menu"></h2>

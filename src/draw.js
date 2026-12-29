@@ -1,13 +1,12 @@
-// Draws the game: the jar, and slimes as wet, see-through jelly. No game rules here.
+// Draws the game: slimes as wet, see-through jelly, and the line. No game rules here; the jar is in scene.js.
 // The light inside, the bubbles and the highlight are not painted on: they are worked out in every frame from the live
 // outline, and what is inside swings a little behind the skin.
 
-import {JAR, RADII, STEP, outline, threads, spawnY, landingY, startX, setSize, ringRadius} from './body.js';
+import {JAR, RADII, STEP, outline, threads, spawnY, landingY, startX, setSize} from './body.js';
 
 // Smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint, raspberry.
 const HUES = [190, 332, 47, 268, 80, 3, 216, 27, 158, 338];
 const DEEP = [,,,,,,,,, 0.7];  // darker than the others by this, or raspberry would look like pink
-const ABOVE = 78, AROUND = 8;  // room over the rim, and beside and under the jar, in jar units
 const HALO = 1.3;        // how far the light around a slime reaches, in multiples of the slime
 const BLEND = 0.8;       // seconds in which a merged slime takes on its new colour; the merge itself takes 0.3
 const MILK = [255, 249, 250], CREAM = 0.55;  // what it passes through on the way, and how much of it
@@ -50,6 +49,16 @@ const length = (x, y) => Math.sqrt(x * x + y * y);  // Math.hypot costs more
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
 /* ---------- shape ---------- */
+// Down the left wall of the jar, along the floor and up again, o outside of it, in jar units.
+export function wall(g, o) {
+  const c = JAR.corner + o;
+  g.beginPath();
+  g.moveTo(-o, 0);
+  g.arcTo(-o, JAR.h + o, c, JAR.h + o, c);
+  g.arcTo(JAR.w + o, JAR.h + o, JAR.w + o, 0, c);
+  g.lineTo(JAR.w + o, 0);
+}
+
 // How much two skins touch, from 1 to 0, and the sum over gaps from 0 on of how much they do not.
 const touch = gap => gap <= TOUCHING ? 1 : gap >= PARTED ? 0 : 1 - smooth((gap - TOUCHING) / (PARTED - TOUCHING));
 const loose = gap => {
@@ -220,17 +229,18 @@ export function sway(s, m, vx, vy, steps) {
 /* ---------- the picture ---------- */
 // calm: less movement in everything that is not a slime. Call `setTheme` before the first picture.
 export function createPainter(canvas, calm = false) {
-  const g = canvas.getContext('2d', {alpha: false});
-  const view = {scale: 1, x: 0, y: 0, ratio: 1};  // CSS pixels per jar unit, and where the rim starts
+  const g = canvas.getContext('2d');
+  // CSS pixels per jar unit, where the rim starts, and the lower end of the header.
+  const view = {scale: 1, x: 0, y: 0, high: 0, ratio: 1};
   const round = RADII.map((_, level) => { const b = {}; setSize(b, level); return b.rest; });
   // Of the theme: `tones` has one entry per level, and the slimes hold these very arrays, so that what is made once per
   // level is found by them: light inside, halo, colours of the skin and the bright rim, goo.
-  let theme, tones, light, halos, skins, rims, blends, page;
+  let theme, tones, light, halos, skins, rims, blends;
   let world = null, insides = new Map(), strands = new Map(), byId, passed, gliding, reaches;
 
   // At any time; the next `paint` or `show` is all in the new colours.
   function setTheme(next) {
-    theme = next; tones = tonesOf(theme); blends = []; page = null;
+    theme = next; tones = tonesOf(theme); blends = [];
     light = tones.map(gradient); halos = theme.halo ? tones.map(glow) : [];
     skins = tones.map(skinOf); rims = tones.map(rimOf);
     for (const b of world?.bodies ?? []) {
@@ -256,11 +266,10 @@ export function createPainter(canvas, calm = false) {
     return f;
   }
 
-  function fit(w, h, ratio) {
+  // w and h are those of the page, `place` is what `layout` in scene.js gives.
+  function fit(w, h, ratio, {scale, x, y, top, head}) {
     canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
-    const scale = Math.min(w / (JAR.w + 2 * AROUND), h / (ABOVE + JAR.h + AROUND));
-    Object.assign(view, {scale, ratio, x: (w - scale * JAR.w) / 2, y: h - scale * (JAR.h + AROUND)});
-    page = null;
+    Object.assign(view, {scale, ratio, x, y, high: top + head});
   }
 
   // Two slimes have just started to merge; call it before the next `paint`. The joined one starts with both colours.
@@ -288,11 +297,8 @@ export function createPainter(canvas, calm = false) {
     passed = steps; gliding = false;
 
     const hung = place(hand);
-    base();
-    paintPage();
-    toJar();
+    clear();
     g.lineCap = g.lineJoin = 'round';
-    paintGlass();
     if (theme.halo) shineAll(hand.level, hung);
     limit(danger.share, time);
     for (const t of strands.values()) web(t);
@@ -303,7 +309,11 @@ export function createPainter(canvas, calm = false) {
     for (const f of floats) points(f);
     return moving || growing || gliding;
   }
-  const base = () => g.setTransform(1, 0, 0, 1, 0, 0);
+  const clear = () => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    toJar();
+  };
   // Back to jar units. Cheaper than save and restore.
   const toJar = () => {
     const {scale, ratio, x, y} = view;
@@ -333,34 +343,11 @@ export function createPainter(canvas, calm = false) {
     s.tones = s.from ? milky(s.from, tones[level], t) : tones[level];
   }
 
-  function paintPage() {
-    if (!page) {
-      page = g.createLinearGradient(0, 0, 0, canvas.height);
-      page.addColorStop(0, theme.page[0]); page.addColorStop(1, theme.page[1]);
-    }
-    g.fillStyle = page; g.fillRect(0, 0, canvas.width, canvas.height);
-  }
-
-  // Down the left wall of the jar, along the floor and up again, o outside of it.
-  function wall(o) {
-    const c = JAR.corner + o;
-    g.beginPath();
-    g.moveTo(-o, 0);
-    g.arcTo(-o, JAR.h + o, c, JAR.h + o, c);
-    g.arcTo(JAR.w + o, JAR.h + o, JAR.w + o, 0, c);
-    g.lineTo(JAR.w + o, 0);
-  }
-  function paintGlass() {
-    wall(3);
-    g.fillStyle = theme.glass; g.fill();
-    g.strokeStyle = theme.rim; g.lineWidth = 5; g.stroke();
-  }
-
   // The light around all slimes. It ends at the glass, but above the rim it is free.
   function shineAll(level, [x, y]) {
     const far = 1e4;
     g.save();
-    wall(0.5);
+    wall(g, 0.5);
     g.lineTo(far, 0); g.lineTo(far, -far); g.lineTo(-far, -far); g.lineTo(-far, 0);
     g.clip();
     for (const b of world.bodies) {
@@ -688,7 +675,7 @@ export function createPainter(canvas, calm = false) {
     };
     g.beginPath();
     for (const s of [-1, 1]) dot(x + 1.5 * s * e, m, 0.14 * u, 0.09 * u);
-    g.fillStyle = CHEEK[level]; g.fill();
+    g.fillStyle = theme.cheek ?? CHEEK[level]; g.fill();
     // Eyes: open, happy or sleepy.
     const eyes = worried ? 'oo' : ['oo', 'hh', 'oo', 'ss', 'oh', 'oo', 'hh', 'oo', 'ss', 'hh'][level], open = [];
     g.fillStyle = g.strokeStyle = INK[level];
@@ -740,7 +727,7 @@ export function createPainter(canvas, calm = false) {
   function points({x, y, points: n, age}) {
     const t = age / FLOAT;
     g.globalAlpha = 1 - smooth(2 * t - 1);
-    g.font = `800 ${16 + Math.min(16, n / 4)}px system-ui, sans-serif`; g.textAlign = 'center';
+    g.font = `800 ${16 + Math.min(16, n / 4)}px "Baloo 2", system-ui, sans-serif`; g.textAlign = 'center';
     g.strokeStyle = '#FFF'; g.lineWidth = 4; g.fillStyle = INK[9];
     x = Math.min(Math.max(x, 25), JAR.w - 25); y -= calm ? 0 : RISE * t * (2 - t);
     g.strokeText(`+${n}`, x, y); g.fillText(`+${n}`, x, y);
@@ -755,24 +742,22 @@ export function createPainter(canvas, calm = false) {
     face(x, y, r, level);
   }
 
-  // For a canvas of its own, `size` CSS pixels wide and high: nothing but one slime, which may be the biggest that drops.
-  // It is as big in every theme, with room for the light around it.
-  function show(level, size, ratio) {
+  // For a canvas of its own, `size` CSS pixels wide and high: nothing but one slime, `small` its radius there. The light
+  // around it needs HALO times that.
+  function show(level, size, ratio, small) {
     canvas.width = canvas.height = Math.round(size * ratio);
-    Object.assign(view, {scale: (size / 2 - 1) / HALO / ringRadius(RADII[4], 20), ratio, x: size / 2, y: size / 2});
-    base();
-    g.fillStyle = theme.page[0]; g.fillRect(0, 0, canvas.width, canvas.height);
-    toJar();
+    Object.assign(view, {scale: small / RADII[level], ratio, x: size / 2, y: size / 2});
+    clear();
     g.lineCap = g.lineJoin = 'round';
     const r = RADII[level];
     if (theme.halo) halo(0, 0, [r, 0, r], tones[level]);
     single(level, 0, 0);
   }
 
-  // Where the hanging slime is: right above the last one while that is still in the way, but always in sight.
+  // Where the hanging slime is: right above the last one while that is still in the way, but always under the header.
   function place({level, x}) {
     x = startX(level, x);
-    return [x, Math.max(spawnY(world, level, x), 2 + RADII[level] - view.y / view.scale)];
+    return [x, Math.max(spawnY(world, level, x), HALO * RADII[level] + (view.high - view.y) / view.scale)];
   }
   function hanging({level, line}, [x, y]) {
     const r = RADII[level];

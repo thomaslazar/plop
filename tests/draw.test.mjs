@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ellipse, reach, holds, createInside, sway, notch, createPainter} from '../src/draw.js';
+import {layout} from '../src/scene.js';
 import {THEMES, themeOf} from '../src/themes.js';
 import {JAR, RADII, createWorld, addBody, step, outline, contacts, setSticky, startMerge} from '../src/body.js';
 import {run} from './shape.mjs';
@@ -62,7 +63,7 @@ test('bridges between slimes at rest do not ask to be painted again', () => {
   const painter = createPainter({getContext: () => g}), world = createWorld();
   painter.setTheme(themeOf('jelly'));
   for (const [level, x] of [[4, 60], [2, 115], [5, 180]]) addBody(world, level, x, JAR.h - RADII[level], 0);
-  painter.fit(375, 500, 2);
+  painter.fit(375, 548, 2, layout(375, 548, {top: 0, bottom: 0}));
   const paint = steps => painter.paint({world, ...REST}, steps);
   run(world, 5);
   assert.equal(paint(1), true);  // they still grow
@@ -95,7 +96,7 @@ function recorder(theme = 'jelly') {
     set: (_, name, value) => { state[name] = value; return true; }});
   const painter = createPainter({getContext: () => g});
   painter.setTheme(themeOf(theme));
-  painter.fit(375, 500, 2);
+  painter.fit(375, 548, 2, layout(375, 548, {top: 0, bottom: 0}));
   return {join: painter.join, setTheme: id => painter.setTheme(themeOf(id)), paint(world, steps = 1, more = {}) {
     calls = [];
     const moving = painter.paint({world, ...REST, ...more}, steps);

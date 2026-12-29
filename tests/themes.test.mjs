@@ -26,8 +26,8 @@ test('texts are easy to read in every theme', () => {
 
 test('the page has the colours of the theme before any script has run', () => {
   const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  for (const [id, {page: [top, bottom]}] of Object.entries(THEMES)) {
+  for (const [id, {page: [top, bottom], ui: {ink}}] of Object.entries(THEMES)) {
     const at = id === 'jelly' ? ':root' : `[data-theme=${id}]`;
-    assert.ok(css.includes(`${at}{--top:${top};--bottom:${bottom}}`), id);
+    assert.ok(css.includes(`${at}{--top:${top};--bottom:${bottom};--ink:${ink}}`), id);
   }
 });

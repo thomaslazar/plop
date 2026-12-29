@@ -5,10 +5,11 @@
 //   skin: opacity and width of the skin, as a share of the radius. shine: opacity of the bright rim inside it.
 //   halo: opacity of the light around a slime.
 //   middle, between: the goo halfway between two colours: its saturation, and the lightness of its inside and its edge.
+//   cheek: one colour for the cheeks of all slimes; without it each has its own.
 //   outline: width of the lines round scenery. ui: `on` is the text on `main`, `ink` that on all the others.
 export const THEMES = {
   jelly: {
-    page: ['#FFF7F2', '#FFE6EA'], glass: 'rgba(255,255,255,.65)', rim: '#E8A9B8', line: '#D25A78',
+    page: ['#FFF1F5', '#FFCBDB'], glass: 'rgba(255,255,255,.72)', rim: '#F08BAC', line: '#D25A78',
     tones: [[98, 80], [90, 66], [80, 53], [100, 91], [80, 47]], skin: {alpha: 0.75, wide: 0.03}, shine: 0.6, halo: 0,
     middle: 80, between: [82, 66], outline: 0,
     sky: ['#BFEBFA', '#FFE3EE'], wood: '#F3B08E', fur: {coat: '#FFF7F0', inner: '#FF9DB8', edge: '#F08BAC'},
@@ -18,7 +19,7 @@ export const THEMES = {
   book: {
     page: ['#FFF3D6', '#FBDDA4'], glass: 'rgba(255,254,246,.82)', rim: '#B98A5E', line: '#C2502A',
     tones: [[95, 75], [92, 69], [80, 60], [95, 80], [65, 36]], skin: {alpha: 1, wide: 0.055}, shine: 0, halo: 0,
-    middle: 80, between: [69, 36], outline: 2,
+    middle: 80, between: [69, 36], outline: 2, cheek: 'rgba(246,49,82,.5)',
     sky: ['#BFE3DC', '#FFF0C9'], wood: '#C98F57', fur: {coat: '#F2B56B', inner: '#B5363F', edge: '#55351F'},
     ui: {main: '#BF4F1E', deep: '#99390F', on: '#FFFFFF', second: '#4DA394', accent: '#F4B52E', ink: '#55351F',
       paper: '#FFFBF0', soft: '#F9E3B9'},

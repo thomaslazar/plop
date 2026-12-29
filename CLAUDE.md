@@ -70,10 +70,12 @@ Read before changing behaviour:
     than usual and `body.merge` has the two old centres for the faces.
 - `src/loop.js`: how many physics steps a frame runs (`stepsDue`). `src/aim.js`: touches to aiming and drops (`aim`).
   `src/speed.js`: what the speed readout counts. All pure.
-- `src/draw.js`: the picture (`createPainter`): jar, line, slimes, threads, droplets, floating points, the hanging slime.
-  The game calls `join` whenever a merge starts, before the next `paint`. `show` paints the next slime in the header.
+- `src/draw.js`: the picture (`createPainter`) on `#jar`, which is see-through: line, slimes, threads, droplets, floating
+  points, the hanging slime.
+  The game calls `join` whenever a merge starts, before the next `paint`. `show` paints one slime on
+  a canvas of its own (next slime, themes, row of sizes).
   - Light, bubbles and highlight come from the live outline (`ellipse`, `reach`), and the inside swings behind it (`sway`).
-  - Keep it cheap: no clips, shadows or filters; gradients are made once per size for a circle of radius 1 and stretched.
+  - Keep it cheap: no shadows or filters, and one clip per picture at most, for the halos; gradients are made once per size for a circle of radius 1 and stretched.
     Only slimes that merge or change colour, and the goo at them, make their own. About 6 fills and 3 strokes per slime,
     and one of each per pair with goo, about two pairs per slime in a full jar.
   - Goo (`web`) is painted behind all slimes and follows their skins (`notch`), so it can hide none and does not shine
@@ -87,8 +89,14 @@ Read before changing behaviour:
     entries of `tones`, which are new with every theme: slimes on the way from one colour to another start from there.
   - The light of the glow themes is one more fill per slime (`shineAll`), under one clip per frame.
 - `src/themes.js`: the four themes as data (`THEMES`, fields at the top of the file), `themeOf(id)`. Pure. No colour of a
-  theme anywhere else, except the two page colours, which are also in `style.css`: a small script in `index.html` sets
+  theme anywhere else, except the two page colours and `ink`, which are also in `style.css`: a small script in `index.html` sets
   `data-theme` before the first picture. `setTheme` in `src/ui.js` sets `ui` as CSS variables (`--main`, `--ink` ...).
+- `src/scene.js`: the scenery on `#scene`, the opaque canvas behind `#jar`: `layout` (pure: where the jar, the header and
+  the row of sizes go; `head` starts below `top`, what the phone covers), `createScene`, and drawing helpers for styles.
+  - It is painted whole after a new page size, theme or known slime size, otherwise only the boxes that `changing` of the
+    style names. Whatever moves has to stay inside its box, or it leaves traces.
+- `src/styles/cat.js`: the jar cat. A style is `{id, paint, changing}`, see `createScene`. `ear` is for the sheets too. Its
+  mouth stays above `HANG`, the room for the biggest slime that drops. Paw button and fish are SVG in `index.html`.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB, and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an
@@ -96,11 +104,13 @@ Read before changing behaviour:
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).
   - Storage: `plop-run` (the round and `record`, whether it has beaten the best score; written after each drop, when the
-    page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`), `plop-theme` (a key of `THEMES`), `plop-plays`
+    page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`), `plop-theme` (a key of `THEMES`), `plop-sizes`
+    (how many sizes have been made, 5 to 10), `plop-plays`
     (see `src/plays.js`). There may be a second tab: read `plop-best` again before writing it.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.
+- `fonts/`: Baloo 2 (Latin, weights 600 to 800) with its licence. Text on a canvas is painted again once it has loaded.
 - `src/lang.js`, `lang/en.json`: the texts: `t(key, values)`, and `data-t` and `data-label` in `index.html`.
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. The
   pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
@@ -109,10 +119,10 @@ Read before changing behaviour:
   opaque, full-width fixed element there: nothing see-through, no gradient. Never use the status bar style
   `black-translucent`.
 - `sw.js`: offline play. Its `install` keeps one whole version, nothing else writes to the cache. The deployment replaces
-  `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `index.html` or the
-  manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
+  `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `index.html`,
+  `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and
-  changing the theme), `themes` (contrast), `body` (one slime), `pile`, `merge`,
+  changing the theme), `themes` (contrast), `layout` (the screen on every phone), `body` (one slime), `pile`, `merge`,
   `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
   games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose
   clocks), `save`. `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
