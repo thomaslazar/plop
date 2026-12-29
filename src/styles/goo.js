@@ -126,7 +126,7 @@ export const goo = {
     const {main, second, accent} = theme.ui;
     at(g, 50, y + 3, 1, -0.06, () => blob(g, theme, accent, 21));
     at(g, w - 48, y + 3, 1, 0.06, () => blob(g, theme, second, 15));
-    const q = (w - 104) / 9, small = [14, 18, 15, 17, 14, 18, 15, 19, 14];
+    const q = (w - 104) / 9, small = [12, 15, 13, 14, 12, 15, 13, 16, 12];
     // Inside the round corners of the card.
     g.save(); box(g, 0, y, w, 60, 35.9, 0); g.clip();
     drips(g, -4, w + 4, y - 1, 4.5, 0, [[11, 29, 34], [32, 49, 22],
