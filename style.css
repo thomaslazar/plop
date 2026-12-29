@@ -130,7 +130,7 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 /* The sweet shop: score and next slime hang lower, for the awning. The menu button stays: lower it would lie over a
    slime at the wall. */
 [data-style=sweets]{--card:28px}
-[data-style=sweets] #sign{transform:translateY(calc(var(--head)*.47 - 14px))}
+[data-style=sweets] #sign{transform:translateY(calc(var(--head)*.47 - 13px))}
 [data-style=sweets] #coming{transform:translateY(12px);padding-top:52px}
 [data-style=sweets] #score{font-size:calc(var(--head)*.5);line-height:calc(var(--head)*.42);-webkit-text-stroke:0}
 [data-style=sweets] .crown{z-index:1}
