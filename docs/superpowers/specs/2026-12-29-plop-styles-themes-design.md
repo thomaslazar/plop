@@ -1,6 +1,6 @@
 # Plop: styles and themes
 
-Status: waiting for the owner's approval. Written 2026-12-29. Adds to `2026-12-25-plop-design.md` and replaces its
+Status: approved by the owner. Written 2026-12-29. Adds to `2026-12-25-plop-design.md` and replaces its
 "Screen" section and the menu list there. Rules, physics, sizes and points stay as they are.
 
 Points marked **(call)** were settled by the writer, not by the owner. They can be changed freely.
