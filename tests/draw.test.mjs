@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ellipse, reach, holds, createInside, sway, notch, createPainter} from '../src/draw.js';
+import {THEMES, themeOf} from '../src/themes.js';
 import {JAR, RADII, createWorld, addBody, step, outline, contacts, setSticky, startMerge} from '../src/body.js';
 import {run} from './shape.mjs';
 
@@ -36,7 +37,7 @@ test('reach finds the skin, or stops at the limit', () => {
 });
 
 test('after a landing the inside goes on falling, swings back and comes to rest', () => {
-  const round = [20, 0, 20], flat = [26, 0, 15], s = createInside(3, 0, 900, round);
+  const round = [20, 0, 20], flat = [26, 0, 15], s = createInside(null, 0, 900, round);
   sway(s, flat, 0, 0, 2);
   assert.ok(s.at[1] > 5);
   assert.ok(s.at[2] < 22);  // still nearly round
@@ -49,7 +50,7 @@ test('after a landing the inside goes on falling, swings back and comes to rest'
 });
 
 test('a steady speed leaves the inside in its place', () => {
-  const s = createInside(3, 100, 300, [20, 0, 20]);
+  const s = createInside(null, 100, 300, [20, 0, 20]);
   sway(s, [20, 0, 20], 100, 300, 50);
   assert.ok(s.still);
   assert.deepEqual(s.at, [0, 0, 20, 0, 20]);
@@ -59,6 +60,7 @@ test('bridges between slimes at rest do not ask to be painted again', () => {
   // Stands in for the canvas: every call returns something with a method addColorStop.
   const g = new Proxy({}, {get: (o, name) => o[name] ?? (() => ({addColorStop() {}}))});
   const painter = createPainter({getContext: () => g}), world = createWorld();
+  painter.setTheme(themeOf('jelly'));
   for (const [level, x] of [[4, 60], [2, 115], [5, 180]]) addBody(world, level, x, JAR.h - RADII[level], 0);
   painter.fit(375, 500, 2);
   const paint = steps => painter.paint({world, ...REST}, steps);
@@ -81,20 +83,22 @@ test('the goo in a notch ends where the skins are as far apart as asked, evenly 
 
 /* ---------- the goo in the picture ---------- */
 // A painter whose canvas writes down what is called on it. `goo` counts the edges of goo, the only Bézier curves.
-function recorder() {
+function recorder(theme = 'jelly') {
   let calls = [];
   const state = {};
   const g = new Proxy({}, {
     get: (_, name) => state[name] ?? ((...args) => {
-      calls.push({name, args, fill: state.fillStyle});
-      return {addColorStop() {}};
+      calls.push({name, args, fill: state.fillStyle, stroke: state.strokeStyle});
+      const stops = [];  // of a gradient
+      return {stops, addColorStop: (_, colour) => stops.push(colour)};
     }),
     set: (_, name, value) => { state[name] = value; return true; }});
   const painter = createPainter({getContext: () => g});
+  painter.setTheme(themeOf(theme));
   painter.fit(375, 500, 2);
-  return {join: painter.join, paint(world, steps = 1) {
+  return {join: painter.join, setTheme: id => painter.setTheme(themeOf(id)), paint(world, steps = 1, more = {}) {
     calls = [];
-    const moving = painter.paint({world, ...REST}, steps);
+    const moving = painter.paint({world, ...REST, ...more}, steps);
     const count = name => calls.filter(c => c.name === name).length;
     return {calls, moving, goo: count('bezierCurveTo'), fills: count('fill')};
   }};
@@ -181,6 +185,39 @@ test('it does not matter which of two slimes the physics names first', () => {
   const after = r.paint(world);
   assert.equal(after.goo, goo);
   assert.equal(after.moving, false);
+});
+
+/* ---------- themes ---------- */
+// The colours of all that is painted, in order.
+const colours = calls => calls.filter(c => /fill|stroke/.test(c.name)).map(({name, fill, stroke}) => {
+  const paint = name.startsWith('fill') ? fill : stroke;
+  return paint.stops ?? paint;
+});
+
+test('a new theme shows at once in everything, also in the middle of a merge or a plop', () => {
+  for (const level of [3, 9]) {
+    const world = createWorld(), ids = Object.keys(THEMES), always = ids.map(recorder), r = recorder();
+    if (level === 9) { addBody(world, 9, 90, JAR.h - 90, 0); addBody(world, 9, 206, JAR.h - 260, 0); }
+    else for (const [l, x] of [[3, 40], [3, 98], [5, 180], [1, 240]]) lie(world, l, x);  // the last two stay as they are
+    const [a, b] = world.bodies;
+    const more = {hand: {level: 2, x: 100, line: true}, droplets: [{x: 50, y: 50, r: 5, level: 9}]};
+    // Each picture has to be that of a painter that never had another theme.
+    const check = id => {
+      const all = always.map(o => colours(o.paint(world, 1, more).calls));
+      assert.deepEqual(colours(r.paint(world, 1, more).calls), all[ids.indexOf(id)]);
+    };
+    for (let i = 0; i < 600 && !contacts(world).some(ids => ids.includes(a.id) && ids.includes(b.id)); i++) {
+      step(world); check('jelly');
+    }
+    assert.ok(startMerge(world, a.id, b.id, level === 9 ? null : level + 1));
+    for (const o of [r, ...always]) o.join(a.id, b.id);
+    let id = 'jelly';
+    for (let i = 0; i < 120; i++) {
+      if (i % 12 === 0) r.setTheme(id = ids[(i / 12 + 1) % 4]);
+      check(id);
+      step(world);
+    }
+  }
 });
 
 /* ---------- moulded slimes ---------- */

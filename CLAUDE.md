@@ -83,6 +83,12 @@ Read before changing behaviour:
     leap to another place glide there (`glide`), and a jar is painted until they have arrived.
   - `paint` returns whether something inside still moves. A jar at rest is not painted again: set `stale` in `src/ui.js`
     after a change that no physics step makes.
+  - `setTheme` before the first picture and at any time later. What is cached per level is found by the identity of the
+    entries of `tones`, which are new with every theme: slimes on the way from one colour to another start from there.
+  - The light of the glow themes is one more fill per slime (`shineAll`), under one clip per frame.
+- `src/themes.js`: the four themes as data (`THEMES`, fields at the top of the file), `themeOf(id)`. Pure. No colour of a
+  theme anywhere else, except the two page colours, which are also in `style.css`: a small script in `index.html` sets
+  `data-theme` before the first picture. `setTheme` in `src/ui.js` sets `ui` as CSS variables (`--main`, `--ink` ...).
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB, and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an
@@ -90,7 +96,7 @@ Read before changing behaviour:
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).
   - Storage: `plop-run` (the round and `record`, whether it has beaten the best score; written after each drop, when the
-    page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`), `plop-plays`
+    page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`), `plop-theme` (a key of `THEMES`), `plop-plays`
     (see `src/plays.js`). There may be a second tab: read `plop-best` again before writing it.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
@@ -105,7 +111,8 @@ Read before changing behaviour:
 - `sw.js`: offline play. Its `install` keeps one whole version, nothing else writes to the cache. The deployment replaces
   `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `index.html` or the
   manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
-- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, and where goo may be), `body` (one slime), `pile`, `merge`,
+- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and
+  changing the theme), `themes` (contrast), `body` (one slime), `pile`, `merge`,
   `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
   games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose
   clocks), `save`. `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.

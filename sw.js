@@ -5,7 +5,7 @@
 const CACHE = 'plop-dev';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lang/en.json',
   'src/aim.js', 'src/body.js', 'src/core.js', 'src/draw.js', 'src/lang.js', 'src/loop.js', 'src/merge.js',
-  'src/plays.js', 'src/speed.js', 'src/ui.js',
+  'src/plays.js', 'src/speed.js', 'src/themes.js', 'src/ui.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

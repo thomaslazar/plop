@@ -22,6 +22,14 @@
 <meta name="apple-mobile-web-app-title" content="Plop">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="style.css">
+<script>
+// The colours of the chosen theme before the first picture; src/ui.js does the rest. Storage may be blocked.
+try {
+  document.documentElement.dataset.theme = localStorage.getItem('plop-theme');
+  document.querySelector('meta[name=theme-color]').content =
+    getComputedStyle(document.documentElement).getPropertyValue('--top').trim();
+} catch {}
+</script>
 </head>
 <body>
 <div id="topbar" aria-hidden="true"></div>
@@ -41,6 +49,13 @@
   <div class="pair">
     <button type="button" id="again" class="quiet" data-t="newGame"></button>
     <button type="button" id="share" class="quiet" data-t="share"></button>
+  </div>
+  <p id="themeTitle" data-t="theme"></p>
+  <div id="themes" role="radiogroup" aria-labelledby="themeTitle">
+    <label><input type="radio" name="theme" value="jelly" data-label="jelly"><canvas></canvas></label>
+    <label><input type="radio" name="theme" value="book" data-label="book"><canvas></canvas></label>
+    <label><input type="radio" name="theme" value="day" data-label="day"><canvas></canvas></label>
+    <label><input type="radio" name="theme" value="night" data-label="night"><canvas></canvas></label>
   </div>
   <label><span data-t="sticky"></span><input type="checkbox" role="switch" switch id="sticky"></label>
   <label><span data-t="log"></span><input type="checkbox" role="switch" switch id="log" aria-describedby="logText"></label>

@@ -3,6 +3,7 @@
 import {JAR, STEP, setSticky, step, contacts} from './body.js';
 import {roll, createGame, current, upcoming, drop, tick, danger, saveGame, loadGame} from './core.js';
 import {createPainter, FLOAT} from './draw.js';
+import {themeOf} from './themes.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
@@ -158,6 +159,16 @@ function splash({x, y, level}) {
 
 /* ---------- drawing ---------- */
 const painter = createPainter(canvas, calm), {view} = painter, preview = createPainter($('next'));
+// Colours the jar, the next slime, the page and the sheets.
+function setTheme(id) {
+  const theme = themeOf(id), {style, dataset} = document.documentElement;
+  painter.setTheme(theme); preview.setTheme(theme);
+  dataset.theme = theme.id;  // the page, see style.css
+  document.querySelector('meta[name=theme-color]').content = theme.page[0];
+  for (const [name, colour] of Object.entries(theme.ui)) style.setProperty(`--${name}`, colour);
+  style.colorScheme = theme.dark ? 'dark' : 'light';
+  $('themes').querySelector(`[value=${theme.id}]`).checked = true;
+}
 let wide = 0;       // the last width of the canvas
 let stale = true;   // whether the picture has to be painted although no slime moves
 
@@ -213,6 +224,12 @@ $('menuButton').addEventListener('click', () => {
   $('sticky').checked = sticky;
   showLog();
   open($('menu'));
+});
+$('themes').addEventListener('change', e => {
+  setTheme(e.target.value);
+  store.set('plop-theme', e.target.value);
+  showHand();
+  stale = true;
 });
 $('log').addEventListener('change', () => {
   setOn(plays, $('log').checked);
@@ -323,6 +340,12 @@ $('fill').addEventListener('click', () => {
   begin(createGame(Date.now(), sticky));
   filled = true; wait = 0;
 });
+setTheme(store.get('plop-theme'));
+for (const input of $('themes').querySelectorAll('input')) {  // each choice is a slime in its theme
+  const {setTheme, show} = createPainter(input.nextElementSibling);
+  setTheme(themeOf(input.value));
+  show(4, 52, devicePixelRatio);  // 52: as in style.css
+}
 const run = saved();
 if (run) {
   begin(run.game, run.record);
