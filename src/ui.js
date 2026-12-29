@@ -16,7 +16,7 @@ import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, lo
 const BUILD = 'dev';      // the deployment puts its date and time here
 const FULL = 40;          // slimes in a filled jar
 const EVERY = 12;         // steps between two slimes while filling
-const GLAD = 1200;        // ms for which the cat is happy after a big plop
+const GLAD = 1200;        // ms for which faces in the scenery are happy after a big plop
 const ICON = 36;          // width of the pictures of the styles in the menu, as in style.css
 const PAUSE = 800;        // ms from the loss to its sheet, or the next quick tap would hit “New game” unseen
 
@@ -101,7 +101,7 @@ let filled = false;    // a jar filled for a speed check: no merges, no score, n
 let best = storedBest();
 let droplets = [], floats = [], wait = 0, ending;
 let known = 5;         // how many sizes have been made on this phone
-let glad = 0;          // until when the cat is happy
+let glad = 0;          // until when the scenery is happy
 let sticky = store.get('plop-sticky') !== 'off';
 const hand = {x: JAR.w / 2};
 

@@ -131,7 +131,7 @@ export function glass(g, theme, {scale, x, y}, rim = theme.rim) {
 
 /* ---------- the scene ---------- */
 const BLINK = 150;     // ms the eyes are closed
-const SWING = 2.2;     // how fast the tail sways, radians/s
+const SWING = 2.2;     // how fast things sway, radians/s
 const CROWN = 52;      // px over a sheet for what it wears, as in style.css
 
 // A style (src/styles/) is

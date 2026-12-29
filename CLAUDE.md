@@ -120,8 +120,9 @@ Read before changing behaviour:
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
-  The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB, and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an
-  old `plop-run`.
+  The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB, and `keep` in
+  `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an old
+  `plop-run`.
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).
   - A sheet is a see-through `<dialog>` with a `.crown` canvas (the ornament of the style, `crown` in `src/styles/`) and
@@ -133,8 +134,9 @@ Read before changing behaviour:
   - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
     biggest slime; written after each drop, when the page is hidden, and at the end, or a reload would undo a loss),
     `plop-best`, `plop-sticky` (`on`, `off`),
-    `plop-theme` (a key of `THEMES`), `plop-style` (the `id` of a style), `plop-sizes` (how many sizes have been made, 5 to 10), `plop-plays` (see
-    `src/plays.js`). There may be a second tab: read `plop-best` and `plop-sizes` again before writing them.
+    `plop-theme` (a key of `THEMES`), `plop-style` (the `id` of a style), `plop-sizes` (how many sizes have been made,
+    5 to 10), `plop-plays` (see `src/plays.js`). There may be a second tab: read `plop-best` and `plop-sizes` again
+    before writing them.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.
@@ -151,11 +153,11 @@ Read before changing behaviour:
   replaces `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `index.html`,
   `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `themes`
-  (contrast), `layout` (the screen on every phone), `styles` (every
-  style in every theme on every phone), `body` (one slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast
-  drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished games come to rest),
-  `sticky` (joined slimes, and the switch), `core` (points and lose clocks), `save`. `shape.mjs` holds the shared
-  helpers. Keep slow tests spread over the files, which run in parallel.
+  (contrast), `layout` (the screen on every phone), `styles` (every style in every theme on every phone), `body` (one
+  slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing
+  through a pile), `sleep` (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and
+  lose clocks), `save`. `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in
+  parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the
   slimes, `art/ui-mockup.html` for the styles, menu and end of a round.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.

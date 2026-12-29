@@ -28,7 +28,13 @@ header{position:relative;width:var(--wide);height:var(--head);margin:auto;pointe
 #best{font-size:14px;line-height:16px}
 /* The style paints the picture of the button and what is behind the next slime, see `spots` in src/scene.js. */
 #menuButton{position:absolute;top:8px;left:8px;width:58px;height:62px;padding:0;background:none;pointer-events:auto}
-#menuButton:active{background:radial-gradient(var(--paper) 45%,transparent 46%);opacity:.45}
+/* --press: how far the picture is below the middle of the button */
+#menuButton:active{background:radial-gradient(circle at 50% calc(50% + var(--press,0px)),var(--paper) 19px,transparent 20px);
+  opacity:.45}
+[data-style=cat]{--press:7px}
+[data-style=sweets]{--press:10px}
+[data-style=goo]{--press:-3px}
+[data-style=window]{--press:-7px}
 #menuButton:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
 #coming{position:absolute;top:10px;right:5px;width:70px;padding-top:48px}
 #next{position:absolute;top:0;left:1.5px;width:48px;height:48px}  /* the slime in it has room for its light */

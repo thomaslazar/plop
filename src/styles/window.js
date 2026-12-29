@@ -11,8 +11,8 @@ const ASIDE = 12.5;   // how far the next slime moves to the side, so that both 
 const SHELF = 12;     // how far the sill reaches up behind the jar
 const STALK = 17;     // how far the leaves stand out over a slime
 
-// The sides of the window are behind the walls of the jar. It goes from `left` to `right` and from `high`, right under the curtain rod, down to the sill. The curtains
-// begin at `edge`, and `gap` is what they have beside the jar.
+// The sides of the window are behind the walls of the jar. It goes from `left` to `right` and from `high`, right
+// under the curtain rod, down to the sill. The curtains begin at `edge`, and `gap` is what they have beside the jar.
 function measure({w, top, head, x, y, scale}) {
   const half = scale * JAR.w / 2 + 5, edge = Math.max(0, w / 2 - half - 33), rod = top + 0.6 * head + 40;
   return {left: w / 2 - half, right: w / 2 + half, half, edge, gap: x - 5 * scale - edge, rod, high: rod + 13,
@@ -43,7 +43,8 @@ function outside(g, theme, {w, y}, {left, right, half, high, floor}) {
   if (dark) {
     g.beginPath();
     for (let i = 0; i < 40; i++) {
-      const px = left + 14 + i * 71 % (2 * half - 28), py = high + 12 + i * 47 % (open > 150 ? open - 70 : open + 60), r = 0.8 + 0.5 * (i % 3);
+      const px = left + 14 + i * 71 % (2 * half - 28), r = 0.8 + 0.5 * (i % 3);
+      const py = high + 12 + i * 47 % (open > 150 ? open - 70 : open + 60);
       const dx = Math.max(left + round - px, px - right + round, 0), dy = Math.max(high + round - py, 0);
       if (Math.hypot(dx, dy) < round - 12) { g.moveTo(px + r, py); g.arc(px, py, r, 0, 2 * Math.PI); }
     }
