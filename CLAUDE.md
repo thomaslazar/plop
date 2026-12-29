@@ -11,6 +11,7 @@ key or a rule updates it in the same change.
 Read before changing behaviour:
 - `docs/superpowers/specs/2026-12-25-plop-design.md`: the game, soft bodies, look, sound, saving, languages, and the
   planned file layout. Where other notes and the spec disagree, the spec wins.
+- `docs/superpowers/specs/2026-12-29-plop-styles-themes-design.md`: styles, themes, screen and menu.
 - `docs/superpowers/plans/`: implementation plans.
 - `CONTRIBUTING.md`: code, copy and commit conventions. Follow them.
 
@@ -108,7 +109,8 @@ Read before changing behaviour:
   `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished
   games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose
   clocks), `save`. `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in parallel.
-- `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the look.
+- `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the
+  slimes, `art/ui-mockup.html` for the styles, menu and end of a round.
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
   `tools/plays.mjs`: play log report.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).

@@ -201,6 +201,8 @@ and C; ignore them. Four themes:
 
 ### Screen
 
+Replaced by `2026-12-29-plop-styles-themes-design.md`.
+
 ```
 +---------------------------+
 | 1240          next (o)  = |   score, best below it, next slime, menu

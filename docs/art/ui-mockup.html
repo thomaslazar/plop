@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Plop UI ideas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Fredoka:wght@500;700&family=Patrick+Hand&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.45 "Baloo 2",system-ui,sans-serif;overflow-x:clip;transition:background .3s}
+header{padding:20px 16px 4px;max-width:1240px;margin:auto}
+h1{font-size:34px;line-height:1.05;margin:0 0 6px;font-weight:800}
+p{margin:0;max-width:66ch}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button{min-height:44px;padding:0 13px;border:2px solid var(--main);border-radius:22px;background:transparent;color:var(--ink);font:600 15px "Baloo 2",system-ui,sans-serif;cursor:pointer}
+button[aria-pressed=true]{background:var(--main);color:var(--on)}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:34px 24px;max-width:1240px;margin:auto;padding:14px 16px 50px}
+article{max-width:375px;width:100%;margin:auto;margin-top:0}
+canvas{display:block;width:100%;aspect-ratio:375/680;border-radius:34px;box-shadow:0 0 0 7px var(--frame),0 12px 30px #0003;cursor:pointer}
+h2{font-size:23px;line-height:1.1;margin:22px 0 4px;font-weight:800}
+</style></head><body>
+<header><h1>Plop: six ideas for the UI</h1><p>Any style works with any theme. Pick a theme and a screen, then compare. Tapping a phone also moves it to the next screen. The slimes and scores are samples.</p></header>
+<nav><fieldset id="themes" aria-label="Theme"></fieldset><fieldset id="views" aria-label="Screen"></fieldset></nav>
+<main id="list"></main>
+<script>
+{
+const TAU = Math.PI * 2, N = 72;
+const RAD = [13, 17, 22, 28, 35, 43, 52, 62, 74, 88], HUE = [190, 340, 48, 268, 95, 358, 217, 25, 157, 338];
+const JAR = {x: 22, y: 70, w: 296, h: 360, r: 46};
+let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 };
+
+// a rough packing: circles settle, then each outline is cut flat where neighbours press on it
+const B = [8, 7, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0].map((l, i) => ({ l, r: RAD[l], x: 50 + rnd() * 240, y: 380 - i * 26, p: rnd() * 6 }));
+for (let k = 0; k < 5000; k++) {
+  for (const b of B) b.y += .35;
+  for (let q = 0; q < 3; q++) {
+    for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) {
+      const a = B[i], b = B[j], dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1, o = .95 * (a.r + b.r) - d;
+      if (o > 0) { const m = a.r ** 2 + b.r ** 2, u = o * b.r ** 2 / m / d, v = o * a.r ** 2 / m / d; a.x += dx * u; a.y += dy * u; b.x -= dx * v; b.y -= dy * v }
+    }
+    for (const b of B) { b.x = Math.max(JAR.x + b.r * .95, Math.min(JAR.x + JAR.w - b.r * .95, b.x)); b.y = Math.min(JAR.y + JAR.h - b.r * .93, b.y) }
+  }
+}
+const inJar = (x, y) => {
+  const l = JAR.x + 4, r = JAR.x + JAR.w - 4, b = JAR.y + JAR.h - 4, c = JAR.r - 4;
+  if (x < l || x > r || y > b) return false;
+  if (y > b - c) { const cx = x < l + c ? l + c : x > r - c ? r - c : x; return Math.hypot(x - cx, y - (b - c)) <= c }
+  return true;
+};
+for (const b of B) {
+  const F = 1.17; let R = [];
+  for (let k = 0; k < N; k++) {
+    const t = k / N * TAU, c = Math.cos(t), s = Math.sin(t); let R0 = b.r * F;
+    for (const o of B) if (o !== b) {
+      const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy), g = (c * dx + s * dy) / d;
+      if (g > .05 && d < F * (b.r + o.r)) R0 = Math.min(R0, ((d * d + (b.r * F) ** 2 - (o.r * F) ** 2) / (2 * d) - 1.2) / g);
+    }
+    while (R0 > 2 && !inJar(b.x + c * R0, b.y + s * R0)) R0 -= .5;
+    R.push(R0);
+  }
+  for (let q = 0; q < 5; q++) R = R.map((v, k) => Math.min(v, (R[(k + 1) % N] + v * 2 + R[(k + N - 1) % N]) / 4));
+  b.R = R;
+}
+const dome = r => Array.from({ length: N }, (_, k) => { const s = Math.sin(k / N * TAU); return s > 0 ? Math.min(r * 1.12, r * .74 / Math.max(s, .01)) : r * (1.12 - .16 * -s) });
+
+function path(g, b, time, grow = 0) {
+  const pts = b.R.map((v, k) => { const t = k / N * TAU, w = 1 + .012 * Math.sin(3 * t + time * 2.2 + b.p) + (b.free ? .05 * Math.sin(2 * t + 1.5 + time * 3) : 0); return [b.x + Math.cos(t) * (v * w + grow), b.y + Math.sin(t) * (v * w + grow)] });
+  g.beginPath();
+  for (let k = 0; k < N; k++) { const p = pts[k], n = pts[(k + 1) % N], m = [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2]; k ? g.quadraticCurveTo(p[0], p[1], m[0], m[1]) : g.moveTo(m[0], m[1]) }
+  const p = pts[0], n = pts[1]; g.quadraticCurveTo(p[0], p[1], (p[0] + n[0]) / 2, (p[1] + n[1]) / 2); g.closePath();
+}
+const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+const dot = (g, x, y, rx, ry = rx) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill() };
+const arc = (g, x, y, r, a, b) => { g.beginPath(); g.arc(x, y, r, a, b); g.stroke() };
+
+// nine moods, one per size
+function face(g, b, ink, o) {
+  const u = b.r, x = b.x, y = b.y + u * .04, e = u * .36, big = o.eye * u; g.fillStyle = g.strokeStyle = ink; g.lineWidth = Math.max(1.3, u * o.line); g.lineCap = g.lineJoin = 'round';
+  if (o.cheek) { g.fillStyle = o.cheek; dot(g, x - e * 1.5, y + u * .2, u * .14, u * .09); dot(g, x + e * 1.5, y + u * .2, u * .14, u * .09); g.fillStyle = ink }
+  const open = s => { g.fillStyle = ink; dot(g, x + s * e, y, big, big * 1.15); if (u > 15) { g.fillStyle = o.spark; dot(g, x + s * e - big * .3, y - big * .4, big * .36); g.fillStyle = ink } };
+  const happy = s => arc(g, x + s * e, y + big * .4, big, Math.PI * 1.1, Math.PI * 1.9), sleepy = s => arc(g, x + s * e, y - big * .3, big, Math.PI * .1, Math.PI * .9);
+  const eyes = [[open, open], [happy, happy], [open, open], [sleepy, sleepy], [open, happy], [open, open], [happy, happy], [open, open], [sleepy, sleepy]][b.l % 9];
+  eyes[0](-1); eyes[1](1);
+  const m = y + u * .2, w = u * .12;
+  switch (b.l % 9) {
+    case 0: case 5: dot(g, x, m + w * .5, w * .6, w * .75); break;                             // surprised
+    case 2: case 7: arc(g, x - w * .7, m, w * .7, 0, Math.PI); arc(g, x + w * .7, m, w * .7, 0, Math.PI); break;   // cat mouth
+    case 1: case 6: g.beginPath(); g.arc(x, m - w * .2, w * 1.3, 0, Math.PI); g.closePath(); g.fill(); break;      // laugh
+    case 3: arc(g, x, m, w * .6, 0, Math.PI); break;
+    default: arc(g, x, m - w * .6, w * 1.2, Math.PI * .15, Math.PI * .85);                     // smile
+  }
+}
+const DRAW = {
+  jelly(g, b, h, t) {
+    const { x, y, r } = b; path(g, b, t);
+    const f = g.createRadialGradient(x + r * .25, y + r * .45, r * .1, x, y, r * 1.25); f.addColorStop(0, hsl(h, 98, 80, .92)); f.addColorStop(.6, hsl(h, 88, 66, .88)); f.addColorStop(1, hsl(h, 78, 52, .92));
+    g.fillStyle = f; g.fill(); g.save(); g.clip();
+    g.strokeStyle = hsl(h, 100, 90, .55); g.lineWidth = r * .1; path(g, b, t, -r * .06); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 5; i++) dot(g, x + Math.sin(i * 2.4 + b.p) * r * .65, y + r * .7 - ((t * .05 + i * .23) % 1) * r * 1.3, r * (.03 + .012 * i));
+    g.fillStyle = 'rgba(255,255,255,.8)'; g.save(); g.translate(x - r * .45, y - r * .6); g.rotate(-.55); dot(g, 0, 0, r * .25, r * .1); g.restore(); dot(g, x - r * .74, y - r * .3, r * .05);
+    g.restore(); face(g, b, hsl(h, 60, 20), { eye: .095, line: .055, spark: '#fff', cheek: hsl(h - 12, 95, 52, .4) });
+  },
+  glow(g, b, h, t) {
+    const { x, y, r } = b, pulse = .5 + .5 * Math.sin(t * 1.3 + b.p); path(g, b, t);
+    const f = g.createRadialGradient(x, y + r * .15, 0, x, y, r * 1.2); f.addColorStop(0, hsl(h, 100, 76 + pulse * 6, .98)); f.addColorStop(.5, hsl(h, 88, 56, .85)); f.addColorStop(1, hsl(h, 80, 30, .85));
+    g.shadowColor = hsl(h, 100, 60, .8); g.shadowBlur = 10 + pulse * 6; g.fillStyle = f; g.fill(); g.shadowColor = 'transparent'; g.shadowBlur = 0;
+    path(g, b, t, -1); g.strokeStyle = hsl(h, 100, 82, .8); g.lineWidth = 1.3; g.stroke();
+    g.fillStyle = hsl(h, 100, 93, .75); for (let i = 0; i < 6; i++) dot(g, x + Math.sin(i * 2.1 + b.p) * r * .68, y + Math.cos(i * 3.3 + b.p) * r * .6, r * .022 + .3);
+    face(g, b, hsl(h, 70, 11), { eye: .085, line: .055, spark: hsl(h, 100, 92) });
+  },
+  book2(g, b, h, t) {
+    const { x, y, r } = b; path(g, b, t); g.fillStyle = hsl(h, 92, 69); g.fill(); g.save(); g.clip();
+    g.fillStyle = hsl(h - 8, 84, 56, .6); g.beginPath(); g.rect(x - r * 2, y - r * 2, r * 4, r * 4); g.ellipse(x - r * .18, y - r * .25, r * 1.08, r * 1.02, 0, 0, TAU, true); g.fill();
+    g.fillStyle = hsl(h + 8, 100, 90, .8); g.save(); g.translate(x - r * .4, y - r * .58); g.rotate(-.5); dot(g, 0, 0, r * .3, r * .12); g.restore();
+    g.strokeStyle = hsl(h, 60, 94, .28); g.lineWidth = Math.max(.8, r * .025); for (let i = -3; i < 4; i++) { g.beginPath(); g.moveTo(x + i * r * .3 - r * .3, y + r * .9); g.lineTo(x + i * r * .3 + r * .1, y + r * .35); g.stroke() }
+    g.restore(); path(g, b, t, -.8); g.strokeStyle = hsl(h - 6, 65, 38); g.lineWidth = 1.4 + r * .018; g.stroke();
+    face(g, b, hsl(h - 10, 55, 19), { eye: .075, line: .05, spark: '#fff8ee', cheek: hsl(350, 92, 58, .5) });
+  },
+  glow2(g, b, h, t) {
+    const { x, y, r } = b, pulse = .5 + .5 * Math.sin(t * 1.3 + b.p); path(g, b, t);
+    const f = g.createRadialGradient(x, y + r * .15, 0, x, y, r * 1.2); f.addColorStop(0, hsl(h, 100, 88 + pulse * 5, .98)); f.addColorStop(.5, hsl(h, 96, 70, .95)); f.addColorStop(1, hsl(h, 92, 54, .95));
+    g.shadowColor = hsl(h, 100, 55, .85); g.shadowBlur = 14 + pulse * 9; g.fillStyle = f; g.fill(); g.shadowColor = 'transparent'; g.shadowBlur = 0;
+    path(g, b, t, -1); g.strokeStyle = hsl(h, 100, 93, .9); g.lineWidth = 1.3; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 6; i++) dot(g, x + Math.sin(i * 2.1 + b.p) * r * .68, y + Math.cos(i * 3.3 + b.p) * r * .6, r * .022 + .3);
+    face(g, b, hsl(h, 70, 16), { eye: .085, line: .055, spark: hsl(h, 100, 92) });
+  },
+};
+/* ---------- themes ---------- */
+const THEMES = {
+  jelly: {name: 'Fruit jelly', bg: ['#FFF1F5', '#FFCBDB'], main: '#E3447D', deep: '#B82C60', on: '#FFFFFF', second: '#58C6DC', accent: '#FFC247', ink: '#6A2445', paper: '#FFFFFF', soft: '#FFDCE8', rim: '#F08BAC', glass: 'rgba(255,255,255,.72)', line: 0, dark: false, sky: ['#BFEBFA', '#FFE3EE'], wood: '#F3B08E', frame: '#FFFFFF'},
+  book2: {name: 'Picture book', bg: ['#FFF3D6', '#FBDDA4'], main: '#CF5A26', deep: '#99390F', on: '#FFFFFF', second: '#4DA394', accent: '#F4B52E', ink: '#55351F', paper: '#FFFBF0', soft: '#F9E3B9', rim: '#B98A5E', glass: 'rgba(255,254,246,.82)', line: 2, dark: false, sky: ['#BFE3DC', '#FFF0C9'], wood: '#C98F57', frame: '#FFFBF0'},
+  glow2: {name: 'Day glow', bg: ['#F8F5FF', '#D9D1FF'], main: '#7656DE', deep: '#5237B0', on: '#FFFFFF', second: '#4CCBE8', accent: '#FF86C4', ink: '#3D3180', paper: '#FFFFFF', soft: '#E7E0FF', rim: '#A399EA', glass: 'rgba(255,255,255,.78)', line: 0, dark: false, sky: ['#CFE9FF', '#F3E2FF'], wood: '#BDA9EE', frame: '#FFFFFF'},
+  glow: {name: 'Night glow', bg: ['#25235C', '#10102F'], main: '#A99DFF', deep: '#6F62D0', on: '#17153F', second: '#5BD6E6', accent: '#FFD36B', ink: '#F0EDFF', paper: '#2F2D6B', soft: '#413F8A', rim: '#98A3FF', glass: 'rgba(18,18,56,.72)', line: 0, dark: true, sky: ['#17174A', '#4A3A85'], wood: '#4D458F', frame: '#3A3880'},
+};
+const VIEWS = {play: 'Playing', menu: 'Menu', end: 'Game over'};
+let theme = 'jelly', view = 'play', T = THEMES[theme];
+const W = 375, H = 680, S = 318 / JAR.w, JX = (W - 318) / 2, JB = H - 52, JY = JB - JAR.h * S, JW = 318;
+const HOLD = {l: 3, r: 28 * S, y: JY - 28 * S - 3};
+
+/* ---------- small drawing helpers ---------- */
+let g;
+const fill = (c, stroke = T.line && T.ink) => { g.fillStyle = c; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = T.line || 2; g.lineJoin = 'round'; g.stroke(); } };
+const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const oval = (x, y, a, b = a) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); };
+const at = (x, y, turn, f, k = 1) => { g.save(); g.translate(x, y); g.rotate(turn); g.scale(k, k); f(); g.restore(); };
+const shadow = (on, y = 4) => { g.shadowColor = on ? (T.dark ? '#0008' : T.ink + '33') : 'transparent'; g.shadowBlur = on ? 10 : 0; g.shadowOffsetY = on ? y : 0; };
+const card = (x, y, w, h, r, c = T.paper) => { shadow(true); rr(x, y, w, h, r); g.fillStyle = c; g.fill(); shadow(false); if (T.line) fill(c); };
+function text(s, x, y, size, {c = T.ink, a = 'center', f = 'Baloo 2', w = 800, rim, wide = size * .24} = {}) {
+  g.font = `${w} ${size}px "${f}", system-ui, sans-serif`; g.textAlign = a; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  if (rim) { g.strokeStyle = rim; g.lineWidth = wide; g.strokeText(s, x, y); }
+  g.fillStyle = c; g.fillText(s, x, y);
+}
+const star = (r, c) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .52 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.lineJoin = 'round'; g.strokeStyle = c; g.lineWidth = r * .35; g.stroke(); fill(c, 0); };
+const heart = (r, c, line) => { g.beginPath(); g.moveTo(0, r); g.bezierCurveTo(-r * 1.9, -r * .3, -r * .8, -r * 1.35, 0, -r * .45); g.bezierCurveTo(r * .8, -r * 1.35, r * 1.9, -r * .3, 0, r); fill(c, line); };
+const cloud = (x, y, k, c) => at(x, y, 0, () => { g.fillStyle = c; g.beginPath(); for (const [a, b, r] of [[-34, 4, 18], [-14, -10, 24], [14, -8, 21], [35, 5, 16], [0, 8, 22]]) { g.moveTo(a + r, b); g.arc(a, b, r, 0, TAU); } g.fill(); }, k);
+const smile = (x, y, k, c = T.ink, blush = true) => at(x, y, 0, () => {
+  if (blush) { g.fillStyle = 'rgba(255,90,130,.42)'; for (const s of [-1, 1]) { oval(s * 15, 6, 4.5, 3); g.fill(); } }
+  g.fillStyle = c; for (const s of [-1, 1]) { oval(s * 8.5, 0, 2.6, 3.2); g.fill(); }
+  g.strokeStyle = c; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.arc(0, 3, 4, .3, Math.PI - .3); g.stroke();
+}, k);
+const lines = (x, y, c, k = 1) => { g.strokeStyle = c; g.lineWidth = 3.4 * k; g.lineCap = 'round'; g.beginPath(); for (const d of [-6, 0, 6]) { g.moveTo(x - 8 * k, y + d * k); g.lineTo(x + 8 * k, y + d * k); } g.stroke(); };
+const back = ([a, b]) => { const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, a); f.addColorStop(1, b); g.fillStyle = f; g.fillRect(0, 0, W, H); };
+
+/* ---------- slimes: drawn once per theme, then reused ---------- */
+const kept = new Map();
+function keep(key, w, h, paint) {
+  key = theme + key;
+  if (!kept.has(key)) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); kept.set(key, c); }
+  return kept.get(key);
+}
+function slime(l, x, y, r, turn = 0, wide = 1) {
+  const c = keep('s' + l, 200, 200, q => { q.translate(100, 100); q.scale(66 / 50, 66 / 50); DRAW[theme](q, {l, r: 50, x: 0, y: 0, p: l, R: Array(N).fill(50)}, HUE[l], 0); });
+  at(x, y, turn, () => { g.scale(wide, 1 / wide); g.drawImage(c, -r * 100 / 66, -r * 100 / 66, r * 200 / 66, r * 200 / 66); });
+}
+const pile = () => g.drawImage(keep('pile', 1020, 1560, q => { q.scale(3, 3); for (const b of B) DRAW[theme](q, b, HUE[b.l], 0); }), JX - JAR.x * S, JY - JAR.y * S, 340 * S, 520 * S);
+function jarPath() { const x = JX, y = JY, w = JW, h = JB - JY, r = JAR.r * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + h - r); g.arcTo(x, y + h, x + r, y + h, r); g.lineTo(x + w - r, y + h); g.arcTo(x + w, y + h, x + w, y + h - r, r); g.lineTo(x + w, y); }
+function jar(rim = T.rim, wide = 6) {
+  jarPath(); g.fillStyle = T.glass; g.fill();
+  g.setLineDash([7, 8]); g.strokeStyle = T.main; g.globalAlpha = .7; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(JX + 12, JY + 26); g.lineTo(JX + JW - 12, JY + 26); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  pile();
+  jarPath(); g.lineCap = 'round'; if (T.line) { g.strokeStyle = T.ink; g.lineWidth = wide + 4; g.stroke(); } g.strokeStyle = rim; g.lineWidth = wide; g.stroke();
+}
+// All ten sizes in a row, the ones not reached yet as shadows.
+function sizes(x, y, w, r, dy = () => 0) {
+  for (let l = 0; l < 10; l++) {
+    const q = r * (.62 + l * .042), px = x + w * (l + .5) / 10, py = y + dy(l);
+    if (l < 9) slime(l, px, py, q); else { oval(px, py, q); g.globalAlpha = .35; fill(T.ink, 0); g.globalAlpha = 1; text('?', px, py + 1, q * 1.3, {c: T.dark ? '#17153F' : '#FFF'}); }
+  }
+}
+
+/* ---------- parts that menu and end screen share ---------- */
+function press(x, y, w, h, label, first, u) {
+  const c = first ? T.main : T.soft, d = first ? T.deep : T.rim, r = u.r ?? h / 2;
+  rr(x, y + 5, w, h, r); fill(d); rr(x, y, w, h, r); fill(c);
+  if (!T.line) { g.globalAlpha = .35; rr(x + 14, y + 4, w - 28, 5, 2.5); g.fillStyle = '#FFF'; g.fill(); g.globalAlpha = 1; }
+  text(label, x + w / 2, y + h / 2 + 2, 19, {c: first ? T.on : T.ink, f: u.f});
+}
+function toggle(x, y, on) { rr(x, y - 14, 50, 28, 14); fill(on ? T.main : T.rim); slime(on ? 4 : 0, x + (on ? 35 : 15), y, 13); }
+function sheet(u) {
+  g.fillStyle = T.dark ? 'rgba(8,8,30,.62)' : T.ink + '80'; g.fillRect(0, 0, W, H);
+  const menu = view === 'menu', x = 34, w = W - 68, y = menu ? 112 : 150, h = menu ? 478 : 386;
+  u.behind?.(x, y, w, h);
+  if (u.soft) { rr(x, y, w, h, 30); g.fillStyle = T.paper; g.fill(); } else card(x, y, w, h, u.pr ?? 34);
+  u.crown?.(x, y, w, h);
+  const o = {f: u.f}, m = W / 2;
+  if (menu) {
+    text('Time for a break', m, y + 52, 26, o);
+    press(x + 24, y + 80, w - 48, 52, 'Keep playing', true, u);
+    press(x + 24, y + 146, (w - 60) / 2, 46, 'New game', false, u); press(m + 6, y + 146, (w - 60) / 2, 46, 'Share', false, u);
+    text('Theme', x + 26, y + 218, 17, {...o, a: 'left'});
+    Object.keys(THEMES).forEach((id, i) => {
+      const px = x + 54 + i * (w - 108) / 3, py = y + 258, old = T; T = THEMES[id]; oval(px, py, 25); fill(T.bg[1], 0); T = old;
+      const was = theme; theme = id; slime([1, 2, 6, 3][i], px, py + 1, 17); theme = was;
+      if (id === theme) { oval(px, py, 28); g.strokeStyle = T.main; g.lineWidth = 4; g.stroke(); }
+    });
+    text('Sound', x + 26, y + 316, 17, {...o, a: 'left'}); toggle(x + w - 76, y + 316, true);
+    rr(x + 26, y + 344, w - 52, 10, 5); fill(T.soft, 0); rr(x + 26, y + 344, (w - 52) * .65, 10, 5); fill(T.main, 0); slime(6, x + 26 + (w - 52) * .65, y + 349, 14);
+    text('Sticky slimes', x + 26, y + 392, 17, {...o, a: 'left'}); toggle(x + w - 76, y + 392, true);
+    text('Play log and more', m, y + 440, 15, {...o, w: 600});
+  } else {
+    text('The jar is full!', m, y + 58, 29, o);
+    slime(8, m, y + 134, 48, -.06, 1.07); at(m - 72, y + 104, -.3, () => star(9, T.accent)); at(m + 74, y + 116, .3, () => star(12, T.accent)); at(m + 60, y + 170, .2, () => heart(7, T.main, 0));
+    text('1,781', m, y + 226, 58, {...o, c: T.main});
+    text('New best score!', m, y + 268, 18, o);
+    press(x + 24, y + 298, w - 48, 54, 'Play again', true, u);
+  }
+}
+const score = (x, y, size, o) => text('1,240', x, y, size, o), best = (x, y, o) => text('Best 3,310', x, y, 14, {w: 600, ...o});
+
+/* ---------- the six ideas ---------- */
+const scallops = (x, y, w, h, n, drop) => { for (let i = 0; i < n; i++) { const q = w / n; g.beginPath(); g.moveTo(x + i * q, y); g.lineTo(x + (i + 1) * q, y); g.lineTo(x + (i + 1) * q, y + h); g.arc(x + (i + .5) * q, y + h, q / 2, 0, Math.PI); g.closePath(); fill(i % 2 ? T.paper : T.main); } };
+const drips = (x, y, w, c, list) => { g.beginPath(); g.moveTo(x, y); let p = x; for (const [q, d] of list) { const e = p + w * q, m = (p + e) / 2, k = (e - p) / 2; g.lineTo(p, y + d - k); g.bezierCurveTo(p, y + d + k * .6, e, y + d + k * .6, e, y + d - k); g.lineTo(e, y + 8 + k * .3); const n = Math.min(5, k); g.quadraticCurveTo(e + n / 2, y + 2, e + n, y + 8 + k * .3); p = e + n; } g.lineTo(x + w, y); g.closePath(); fill(c); };
+const IDEAS = [
+  {name: 'A. Sweet shop', say: 'Slimes are sweets behind the counter. A striped awning, a hanging score sign, the next slime under a glass dome. The menu button is a wrapped sweet.',
+    draw(t) {
+      back(T.bg); g.globalAlpha = .4; g.fillStyle = T.paper; for (let i = 0; i < 9; i++) g.fillRect(i * 44, 0, 22, H); g.globalAlpha = 1;
+      g.fillStyle = T.wood; g.fillRect(0, JB - 12, W, H); g.fillStyle = T.dark ? '#0003' : '#FFF5'; g.fillRect(0, JB - 12, W, 5);
+      const sway = Math.sin(t * 1.1) * .02;
+      at(W / 2, 40, sway, () => {
+        g.strokeStyle = T.ink; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-50, 0); g.lineTo(-50, 40); g.moveTo(50, 0); g.lineTo(50, 40); g.stroke();
+        card(-78, 36, 156, 74, 22); rr(-71, 43, 142, 60, 16); g.strokeStyle = T.rim; g.lineWidth = 2; g.stroke(); score(0, 69, 38, {c: T.main}); best(0, 93);
+      });
+      scallops(0, 0, W, 34, 9);
+      // the wrapped sweet
+      at(46, 106, Math.sin(t * 2) * .05, () => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 20, 0); g.lineTo(s * 38, -13); g.quadraticCurveTo(s * 32, 0, s * 38, 13); g.closePath(); fill(T.accent); } oval(0, 0, 25); fill(T.main); lines(0, 0, T.on); });
+      // the dome
+      slime(1, 326, 110, 19); g.beginPath(); g.moveTo(296, 132); g.lineTo(296, 104); g.arc(326, 104, 30, Math.PI, 0); g.lineTo(356, 132); g.closePath(); g.fillStyle = '#FFFFFF44'; g.fill(); g.strokeStyle = T.rim; g.lineWidth = 3; g.stroke();
+      oval(326, 72, 5); fill(T.accent); rr(290, 130, 72, 10, 5); fill(T.wood); text('Next', 326, 154, 14, {w: 600});
+      jar(); rr(JX - 11, JY - 7, 18, 16, 8); fill(T.accent); rr(JX + JW - 7, JY - 7, 18, 16, 8); fill(T.accent);
+      const x = W / 2 + Math.sin(t * .8) * 26; slime(3, x, HOLD.y, HOLD.r);
+      at(x, HOLD.y - HOLD.r, 0, () => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * 10, -16, s * 21, -8); g.quadraticCurveTo(s * 21, 8, 0, 0); fill(T.second); } oval(0, -1, 5); fill(T.accent); });
+      sizes(16, H - 21, W - 32, 17);
+    },
+    crown(x, y, w) { g.save(); rr(x, y - 26, w, 70, [30, 30, 0, 0]); g.clip(); scallops(x, y - 26, w, 28, 8); g.restore(); }},
+  {name: 'B. Up in the clouds', say: 'A dreamy sky with a smiling sun or moon. Slimes arrive by balloon, the next one waits in a soap bubble, and the jar stands on a cloud.',
+    draw(t) {
+      back(T.sky); const pale = T.dark ? '#5B549E' : '#FFFFFF', f = Math.sin(t);
+      if (T.dark) for (let i = 0; i < 34; i++) { oval(i * 97 % W, i * 53 % 420, 1 + i % 3 * .5); g.globalAlpha = .5 + .4 * Math.sin(t * 2 + i); fill('#FFF', 0); g.globalAlpha = 1; }
+      cloud(20 + f * 5, 190, .8, pale + 'AA'); cloud(352 - f * 5, 205, .9, pale + 'AA'); cloud(8, 420, .9, pale + '88'); cloud(372, 470, 1, pale + '88');
+      at(48, 58, 0, () => { if (!T.dark) at(0, 0, t * .15, () => { for (let i = 0; i < 10; i++) { g.rotate(TAU / 10); rr(-3.5, -39, 7, 11, 3.5); fill(T.accent, 0); } }); oval(0, 0, 25); fill(T.accent); smile(0, -3, .95, '#6A3B1E'); });
+      cloud(W / 2, 62 + f * 2, 1.75, pale); score(W / 2, 57, 42, {c: T.dark ? '#FFF' : T.main}); best(W / 2, 87, {c: T.ink});
+      at(328, 62 + f * 3, 0, () => { slime(1, 0, 0, 19); oval(0, 0, 31); g.fillStyle = '#FFFFFF33'; g.fill(); g.strokeStyle = T.dark ? '#BFC6FF' : '#FFFFFF'; g.lineWidth = 3; g.stroke(); g.beginPath(); g.arc(0, 0, 24, 3.5, 4.4); g.stroke(); text('Next', 0, 44, 14, {w: 600}); });
+      oval(48, 120, 23); fill(T.main); lines(48, 120, T.on);
+      for (const [x, k] of [[30, 1.1], [105, 1.3], [190, 1.4], [270, 1.3], [350, 1.1]]) cloud(x, JB + 26, k, pale);
+      jar(T.dark ? T.rim : '#FFFFFF', 7);
+      const x = W / 2 + Math.sin(t * .8) * 26, y = HOLD.y;
+      g.strokeStyle = T.ink; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y - 26); g.quadraticCurveTo(x + 5, y - 38, x, y - 44); g.stroke(); at(x, y - 62, f * .06, () => { heart(19, T.main); oval(-9, -9, 4, 6); fill('#FFFFFF99', 0); });
+      slime(3, x, y, HOLD.r); sizes(20, H - 22, W - 40, 16, l => Math.sin(l * .9 + t) * 2);
+    },
+    behind(x, y, w, h) { const c = T.paper; for (const [a, b] of [[0, 0], [.33, -.04], [.67, -.04], [1, 0], [0, .33], [1, .33], [0, .66], [1, .66], [0, 1], [.33, 1.03], [.67, 1.03], [1, 1]]) { oval(x + 12 + a * (w - 24), y + 12 + b * (h - 24), 34); g.fillStyle = T.paper; g.fill(); } }, soft: true},
+  {name: 'C. Goo all over', say: 'The whole UI is made of slime. Goo drips down from the top and holds the score, the menu and the next slime sit in two drops beside it, and the current slime hangs on a stretchy string.',
+    draw(t) {
+      back(T.bg); const f = Math.sin(t * 1.2) * 3, c = T.main;
+      const x = W / 2 + Math.sin(t * .8) * 26;
+      g.strokeStyle = c; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 13, 100); g.quadraticCurveTo(x - 2, 135, x - 3, HOLD.y - 22); g.lineTo(x + 3, HOLD.y - 22); g.quadraticCurveTo(x + 2, 135, x + 13, 100); g.closePath(); g.lineWidth = 5; g.stroke(); fill(c, 0);
+      drips(0, 0, 383, c, [[.04, 66 + f], [.17, 112 - f], [.05, 74], [.38, 122], [.05, 80 + f], [.17, 112 + f], [.04, 60]]);
+      g.fillStyle = '#FFFFFF55'; for (const [a, w] of [[34, 38], [150, 75], [303, 38]]) { rr(a, 10, w, 7, 4); g.fill(); }
+      score(W / 2, 58, 44, {c: T.on}); best(W / 2, 88, {c: T.on});
+      const hole = T.dark ? '#17153F' : '#FFFFFF';
+      text('Menu', 53, 34, 14, {c: T.on, w: 600}); oval(53, 74 - f, 24); fill(hole); lines(53, 74 - f, T.dark ? T.main : T.deep);
+      text('Next', 322, 34, 14, {c: T.on, w: 600}); oval(322, 74 + f, 24); fill(hole); slime(1, 322, 74 + f, 18);
+      g.beginPath(); g.moveTo(-6, H + 6); g.lineTo(-6, JB - 26); g.bezierCurveTo(20, JB - 40, 34, JB - 6, 80, JB - 8); g.bezierCurveTo(150, JB - 12, 240, JB - 2, 300, JB - 8); g.bezierCurveTo(345, JB - 10, 350, JB - 44, W + 6, JB - 30); g.lineTo(W + 6, H + 6); g.closePath(); fill(c);
+      jar(T.second, 8); for (const q of [JX - 9, JX + JW - 69]) { rr(q, JY - 11, 78, 14, 7); fill(T.second); } drips(JX - 5, JY - 6, 74, T.second, [[.3, 44], [.2, 26], [.3, 34 + f]]); at(JX + JW + 5, JY - 6, 0, () => { g.scale(-1, 1); drips(0, 0, 74, T.second, [[.3, 36 - f], [.24, 52], [.26, 24]]); });
+      slime(3, x, HOLD.y, HOLD.r, 0, .97); rr(12, H - 43, W - 24, 38, 19); fill(hole); sizes(18, H - 24, W - 36, 14.5);
+    },
+    crown(x, y, w, h) { g.save(); rr(x, y, w, h, 34); g.clip(); drips(x - 3, y, w + 8, T.main, [[.12, 40], [.1, 26], [.16, 20], [.2, 18], [.16, 20], [.1, 28], [.12, 38]]); g.restore(); slime(2, x + 34, y - 10, 22, -.2, 1.1); slime(0, x + w - 40, y - 8, 15, .2, 1.1); }},
+  {name: 'D. The jar cat', say: 'A big soft cat sits behind the jar with its paws on the rim. Its eyes follow the slime you aim, and it gets nervous when the jar fills up. Fish and paws everywhere else.',
+    draw(t) {
+      back(T.bg); g.globalAlpha = .3; for (let i = 0; i < 22; i++) at(i * 83 % W, 30 + i * 131 % (H - 40), i, () => { g.fillStyle = T.rim; oval(0, 3, 6, 5); g.fill(); for (const [a, b] of [[-6, -3], [0, -6], [6, -3]]) { oval(a, b, 2.4); g.fill(); } }); g.globalAlpha = 1;
+      const fur = T.dark ? '#5A53A6' : T.line ? '#F2B56B' : theme === 'glow2' ? '#C6BAFF' : '#FFF7F0', inner = T.dark ? T.accent : T.line ? '#B5363F' : '#FF9DB8', edge = T.line ? T.ink : T.dark ? '#A8A2F5' : T.rim;
+      const x = W / 2 + Math.sin(t * .8) * 40, look = (x - W / 2) / 40 * 5, m = W / 2;
+      // tail, ears, head
+      g.strokeStyle = edge; g.lineWidth = 27; g.lineCap = 'round'; const tail = () => { g.beginPath(); g.moveTo(322, 370); g.bezierCurveTo(372, 330, 366, 250, 346, 215); g.quadraticCurveTo(330, 170, 352 + Math.sin(t) * 5, 138); g.stroke(); }; tail(); g.strokeStyle = fur; g.lineWidth = 22; tail();
+      rr(9, 262, W - 18, JB - 252, [120, 120, 62, 62]); fill(fur, edge);
+      for (const s of [-1, 1]) at(m + s * 82, 134, s * (.32 + Math.max(0, Math.sin(t * 1.7) - .93)), () => { g.beginPath(); g.moveTo(-32, 26); g.quadraticCurveTo(-22, -44, 0, -46); g.quadraticCurveTo(22, -44, 32, 26); g.closePath(); fill(fur, edge); g.beginPath(); g.moveTo(-17, 18); g.quadraticCurveTo(-10, -26, 0, -28); g.quadraticCurveTo(10, -26, 17, 18); g.closePath(); fill(inner, 0); });
+      g.beginPath(); g.ellipse(m, 210, 136, 92, 0, 0, TAU); fill(fur, edge);
+      for (const s of [-1, 1]) { const px = m + s * 62; const blink = Math.sin(t * .9) > .985; if (blink) { g.strokeStyle = T.ink; g.lineWidth = 4; g.beginPath(); g.arc(px, 154, 11, .2, Math.PI - .2); g.stroke(); } else { oval(px, 156, 15, 18); fill(T.dark ? '#17153F' : '#40263A', 0); oval(px + look - 4, 149, 5.5); fill('#FFF', 0); oval(px + look + 4, 163, 2.6); fill('#FFF', 0); }
+        oval(m + s * 94, 182, 14, 8); fill('rgba(255,100,140,.4)', 0); g.strokeStyle = edge; g.lineWidth = 2.4; for (const d of [-8, 3]) { g.beginPath(); g.moveTo(m + s * 116, 206 + d); g.lineTo(m + s * 158, 200 + d * 2.2); g.stroke(); } }
+      g.strokeStyle = T.dark ? '#F0EDFF' : T.ink; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(m - 16, 163); g.quadraticCurveTo(m - 12, 174, m, 165); g.quadraticCurveTo(m + 12, 174, m + 16, 163); g.stroke();
+      g.beginPath(); g.moveTo(m - 7, 154); g.quadraticCurveTo(m, 150, m + 7, 154); g.quadraticCurveTo(m + 5, 161, m, 163); g.quadraticCurveTo(m - 5, 161, m - 7, 154); fill(inner, 0);
+      // score on top of the head, buttons in the corners
+      score(m, 46, 48, {c: T.main, rim: T.paper, wide: 10}); best(m, 78, {c: T.ink});
+      at(44, 48, 0, () => { oval(0, 0, 25); fill(T.main); g.fillStyle = T.main; for (const [a, b] of [[-19, -22], [0, -30], [19, -22]]) { oval(a, b, 7.5); fill(T.main); } lines(0, 1, T.on); });
+      at(328, 50, 0, () => { oval(-3, 0, 31, 26); fill(T.second); g.beginPath(); g.moveTo(22, 0); g.lineTo(42, -16); g.quadraticCurveTo(35, 0, 42, 16); g.closePath(); fill(T.second); oval(-5, 0, 21); fill(T.paper, 0); slime(1, -5, 0, 16); text('Next', -3, 38, 14, {w: 600}); });
+      jar(T.rim, 7);
+      for (const s of [-1, 1]) at(m + s * 118, JY + 3, 0, () => { rr(-27, -19, 54, 38, 19); fill(fur, edge); g.strokeStyle = edge; g.lineWidth = 2.4; g.beginPath(); for (const d of [-9, 9]) { g.moveTo(d, 6); g.lineTo(d, 17); } g.stroke(); });
+      slime(3, x, HOLD.y, HOLD.r); sizes(18, H - 22, W - 36, 16);
+    },
+    behind(x, y, w) { const fur = T.dark ? '#5A53A6' : T.line ? '#F2B56B' : theme === 'glow2' ? '#C6BAFF' : '#FFF7F0'; for (const s of [0, 1]) at(x + 58 + s * (w - 116), y - 4, s ? .28 : -.28, () => { g.beginPath(); g.moveTo(-38, 30); g.quadraticCurveTo(-24, -44, 0, -46); g.quadraticCurveTo(24, -44, 38, 30); fill(fur, T.line ? T.ink : T.rim); g.beginPath(); g.moveTo(-20, 26); g.quadraticCurveTo(-12, -26, 0, -28); g.quadraticCurveTo(12, -26, 20, 26); fill(T.dark ? T.accent : T.line ? '#B5363F' : '#FF9DB8', 0); }); }, pr: 44},
+  {name: 'E. Sticker diary', say: 'A page from a scrapbook: washi tape, a paper note for the score, a photo of the next slime, stamps for every size you have reached. Handwritten letters.', f: 'Patrick Hand', r: 12, pr: 10,
+    draw(t) {
+      g.fillStyle = T.dark ? '#1E1D4C' : T.paper; g.fillRect(0, 0, W, H); g.fillStyle = T.rim + '66'; for (let y = 12; y < H; y += 20) for (let x = 8; x < W; x += 20) { oval(x, y, 1.4); g.fill(); }
+      const tape = (x, y, w, a, c) => at(x, y, a, () => { g.globalAlpha = .8; g.fillStyle = c; g.fillRect(-w / 2, -9, w, 18); g.fillStyle = '#FFFFFF66'; for (let i = -w / 2 + 5; i < w / 2 - 4; i += 12) g.fillRect(i, -9, 5, 18); g.globalAlpha = 1; });
+      const o = {f: 'Patrick Hand', w: 400};
+      at(150, 74, -.045, () => { card(-84, -46, 168, 92, 4, T.dark ? T.soft : T.soft); g.strokeStyle = T.rim; g.lineWidth = 1; for (const y of [-14, 8, 30]) { g.beginPath(); g.moveTo(-74, y); g.lineTo(74, y); g.stroke(); } score(0, -8, 52, {...o, c: T.dark ? T.accent : T.main}); text('Best 3,310', 0, 29, 18, o); }); tape(150, 26, 74, -.1, T.second);
+      at(312, 82, .07 + Math.sin(t) * .012, () => { card(-38, -46, 76, 94, 3, '#FFFFFF'); g.fillStyle = T.bg[1]; g.fillRect(-31, -39, 62, 58); slime(1, 0, -10, 20); text('next!', 0, 33, 19, {...o, c: '#55304A'}); }); tape(318, 33, 50, .15, T.accent);
+      at(32, 34, -.1, () => { rr(-23, -23, 46, 46, 12); g.lineWidth = 6; g.strokeStyle = T.dark ? '#FFF' : '#FFF'; shadow(true, 2); g.stroke(); shadow(false); fill(T.main, 0); lines(0, 0, T.on); });
+      for (const [x, y, k, a] of [[36, 118, 9, .2], [28, 210, 7, -.2], [352, 190, 10, .3]]) at(x, y, a, () => star(k, T.accent)); at(58, 178, -.3, () => heart(9, T.main)); at(338, 158, .3, () => heart(7, T.second)); at(236, 142, .2, () => heart(6, T.main));
+      jarPath(); g.strokeStyle = T.dark ? '#FFFFFF' : '#FFFFFF'; g.lineWidth = 17; g.lineCap = 'round'; shadow(true, 2); g.stroke(); shadow(false); jar(T.main, 5);
+      tape(JX + 6, JY + 4, 46, -.75, T.second); tape(JX + JW - 6, JY + 4, 46, .75, T.accent);
+      const x = W / 2 + Math.sin(t * .8) * 26; slime(3, x, HOLD.y, HOLD.r);
+      g.strokeStyle = T.ink; g.lineWidth = 2; g.lineCap = 'round'; for (const s of [-1, 1]) for (const d of [-8, 6]) { g.beginPath(); g.moveTo(x + s * 36, HOLD.y + d); g.lineTo(x + s * 45, HOLD.y + d * 1.5); g.stroke(); }
+      for (let l = 0; l < 10; l++) { rr(13 + l * 35.2, H - 41, 32, 36, 3); g.fillStyle = T.dark ? T.soft : l % 2 ? T.soft : T.bg[1]; g.fill(); g.setLineDash([2, 3]); g.strokeStyle = T.rim; g.lineWidth = 2; g.stroke(); g.setLineDash([]); } sizes(11, H - 23, 352, 16);
+    },
+    crown(x, y, w) { at(W / 2, y, -.03, () => { g.globalAlpha = .9; g.fillStyle = T.second; g.fillRect(-55, -13, 110, 26); g.fillStyle = '#FFFFFF66'; for (let i = -50; i < 50; i += 14) g.fillRect(i, -13, 6, 26); g.globalAlpha = 1; }); at(x + 18, y + 30, -.3, () => star(9, T.accent)); at(x + w - 20, y + 34, .3, () => heart(9, T.main)); }},
+  {name: 'F. Cosy window', say: 'The jar stands on a window sill between plants and a warm mug. All sizes sit in a row on the sill. Outside it is day or night, depending on the theme.',
+    draw(t) {
+      back(T.bg); const f = Math.sin(t);
+      // window
+      rr(26, 118, W - 52, 420, [150, 150, 10, 10]); const s = g.createLinearGradient(0, 110, 0, 520); s.addColorStop(0, T.sky[0]); s.addColorStop(1, T.sky[1]); g.fillStyle = s; g.fill(); g.save(); g.clip();
+      if (T.dark) { for (let i = 0; i < 26; i++) { oval(30 + i * 71 % 320, 120 + i * 47 % 200, 1 + i % 2); fill('#FFF', 0); } oval(290, 190, 24); fill(T.accent, 0); oval(281, 184, 21); fill(T.sky[0], 0); } else { oval(292, 192, 24); fill(T.accent, 0); cloud(88 + f * 6, 186, .8, '#FFFFFFDD'); }
+      g.restore(); rr(26, 118, W - 52, 420, [150, 150, 10, 10]); if (T.line) { g.strokeStyle = T.ink; g.lineWidth = 13; g.stroke(); } g.strokeStyle = T.wood; g.lineWidth = 10; g.stroke();
+      // curtains
+      for (const q of [0, 1]) at(q ? W : 0, 0, 0, () => { if (q) g.scale(-1, 1); g.beginPath(); g.moveTo(-5, 104); g.lineTo(74, 104); g.quadraticCurveTo(66, 230, 12 + f, 300); g.quadraticCurveTo(26, 390, 18, JB); g.lineTo(-5, JB); g.closePath(); fill(T.main); g.strokeStyle = T.deep; g.globalAlpha = .5; g.lineWidth = 2; for (const d of [18, 40]) { g.beginPath(); g.moveTo(d, 106); g.quadraticCurveTo(d - 4, 210, 5, 292); g.stroke(); } g.globalAlpha = 1; rr(-6, 292, 28, 13, 6); fill(T.accent); });
+      // sill
+      g.fillStyle = T.wood; g.fillRect(0, JB - 8, W, 70); g.fillStyle = T.dark ? '#0003' : '#FFF6'; g.fillRect(0, JB - 8, W, 6);
+      jar(T.rim, 6);
+      // plant and mug on the sill
+      at(20, JB + 14, f * .02, () => { for (const [a, k] of [[-.7, 25], [0, 34], [.7, 25]]) at(0, 0, a, () => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-11, -k * .6, 0, -k); g.quadraticCurveTo(11, -k * .6, 0, 0); fill('#5DBB7B'); }); rr(-13, -2, 26, 23, [3, 3, 9, 9]); fill(T.accent); smile(0, 6, .6, '#6A3B1E', false); });
+      at(352, JB + 18, 0, () => { g.strokeStyle = T.second; g.lineWidth = 5; g.beginPath(); g.arc(-15, 5, 7, 1.4, 4.9); g.stroke(); rr(-14, -9, 28, 27, [4, 4, 10, 10]); fill(T.second); smile(0, 1, .65, '#3A2B45', false); g.strokeStyle = '#FFFFFFAA'; g.lineWidth = 2.5; for (const d of [-5, 5]) { g.beginPath(); g.moveTo(d, -13); g.quadraticCurveTo(d + 5 * Math.sin(t * 2), -20, d, -27); g.stroke(); } });
+      // curtain rod, board with the score, menu and next in matching frames
+      rr(-8, 99, W + 16, 9, 4); fill(T.wood);
+      card(94, 20, 187, 64, 18, T.paper); rr(94, 20, 187, 64, 18); g.strokeStyle = T.wood; g.lineWidth = 6; g.stroke(); score(W / 2, 46, 36, {c: T.dark ? T.accent : T.main}); best(W / 2, 70);
+      for (const px of [47, 328]) { oval(px, 42, 24); g.fillStyle = T.paper; g.fill(); g.strokeStyle = T.wood; g.lineWidth = 6; g.stroke(); }
+      lines(47, 42, T.dark ? T.accent : T.main); slime(1, 328, 42, 18); text('Menu', 47, 82, 14, {w: 600}); text('Next', 328, 82, 14, {w: 600});
+      sizes(44, H - 20, 284, 14);
+      const x = W / 2 + Math.sin(t * .8) * 26; g.strokeStyle = T.ink; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, 108); g.lineTo(x, HOLD.y - 26); g.stroke(); slime(3, x, HOLD.y, HOLD.r); at(x, HOLD.y - HOLD.r + 1, 0, () => { for (const s of [-1, 1]) at(0, 0, s * 1, () => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-7, -9, 0, -18); g.quadraticCurveTo(7, -9, 0, 0); fill('#5DBB7B'); }); });
+    },
+    crown(x, y, w) { g.strokeStyle = T.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 6, y - 4); g.quadraticCurveTo(W / 2, y + 28, x + w - 6, y - 4); g.stroke(); for (let i = 0; i < 9; i++) { const q = (i + .5) / 9, px = x + 6 + q * (w - 12), py = y - 4 + 64 * q * (1 - q); g.beginPath(); g.moveTo(px - 12, py); g.lineTo(px + 12, py); g.lineTo(px, py + 19); g.closePath(); fill([T.main, T.accent, T.second][i % 3]); } }},
+];
+
+/* ---------- page ---------- */
+const $ = id => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
+const seen = new Set(), own = new Map();  // phones in sight; phones on a screen of their own after a tap
+$('list').innerHTML = IDEAS.map((u, i) => `<article><canvas id="p${i}" width="750" height="1360" role="img" tabindex="0"></canvas><h2>${u.name}</h2><p>${u.say}</p></article>`).join('');
+const phones = IDEAS.map((u, i) => $('p' + i));
+function paint(i, t) {
+  const c = phones[i], u = IDEAS[i]; g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.globalAlpha = 1; shadow(false);
+  const all = view; view = own.get(i) ?? view;
+  g.save(); u.draw(t); g.restore(); if (view !== 'play') { g.save(); sheet(u); g.restore(); }
+  view = all;
+}
+const now = () => still.matches ? 1 : performance.now() / 1000;
+const paintAll = () => { for (const i of still.matches ? phones.keys() : seen) paint(i, now()); };
+function show() {
+  T = THEMES[theme]; const s = document.body.style; s.setProperty('--bg', T.bg[0]); s.setProperty('--ink', T.ink); s.setProperty('--main', T.main); s.setProperty('--on', T.on); s.setProperty('--frame', T.frame); s.colorScheme = T.dark ? 'dark' : 'light';
+  $('themes').innerHTML = Object.entries(THEMES).map(([id, q]) => `<button id="t-${id}" data-id="${id}" aria-pressed="${id === theme}">${q.name}</button>`).join('');
+  $('views').innerHTML = Object.entries(VIEWS).map(([id, n]) => `<button id="v-${id}" data-id="${id}" aria-pressed="${id === view}">${n}</button>`).join('');
+  phones.forEach((c, i) => c.setAttribute('aria-label', `${IDEAS[i].name}, ${T.name}, ${VIEWS[own.get(i) ?? view]}`)); paintAll();
+}
+const pick = (box, set) => $(box).addEventListener('click', e => { const id = e.target.dataset.id; if (!id) return; set(id); show(); document.querySelector(`#${box} [data-id=${id}]`).focus({preventScroll: true}); });
+pick('themes', id => { theme = id; }); pick('views', id => { view = id; own.clear(); });
+phones.forEach((c, i) => { const next = () => { const k = Object.keys(VIEWS); own.set(i, k[(k.indexOf(own.get(i) ?? view) + 1) % 3]); show(); }; c.addEventListener('click', next); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } }); });
+const io = new IntersectionObserver(es => { for (const e of es) { const i = phones.indexOf(e.target); if (e.isIntersecting) seen.add(i); else seen.delete(i); } paintAll(); }); phones.forEach(c => io.observe(c));
+let last = 0; const frame = ms => { requestAnimationFrame(frame); if (still.matches || ms - last < 30) return; last = ms; paintAll(); };
+show(); document.fonts?.ready.then(() => Promise.all(['800 20px "Baloo 2"', '600 20px "Baloo 2"', '400 20px "Patrick Hand"'].map(f => document.fonts.load(f)))).then(paintAll, () => {});
+requestAnimationFrame(frame);
+}
+</script></body></html>
