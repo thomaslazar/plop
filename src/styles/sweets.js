@@ -44,7 +44,7 @@ function wallpaper(g, theme, {w, top}, floor) {
 }
 
 function sign(g, theme, x, y, top, head) {
-  const {ui, rim} = theme, w = 2 * head + 24, h = 0.53 * head + 32;
+  const {ui, rim} = theme, w = 2 * head + 24, h = 0.47 * head + 21;
   g.strokeStyle = ui.ink; g.lineWidth = 2.5;
   g.beginPath();
   for (const i of [-0.32, 0.32]) { g.moveTo(x + i * w, top); g.lineTo(x + i * w, y); }
@@ -52,8 +52,8 @@ function sign(g, theme, x, y, top, head) {
   at(g, x, y, 1, 0, () => {
     box(g, 1 - w / 2, 3 - h / 2, w, h, 17); fill(g, theme, 'rgba(26,16,40,.13)');
     box(g, -w / 2, -h / 2, w, h, 17); fill(g, theme, ui.paper, line(theme));
-    box(g, 5 - w / 2, 5 - h / 2, w - 10, h - 10, 12);
-    g.strokeStyle = rim; g.lineWidth = 2; g.stroke();
+    box(g, 3.5 - w / 2, 3.5 - h / 2, w - 7, h - 7, 13.5);
+    g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke();
   });
 }
 
@@ -77,12 +77,12 @@ function shelf(g, theme, i) {
 // Round the middle of the next slime.
 function dome(g, theme) {
   const {rim, wood, ui} = theme;
-  g.beginPath(); g.moveTo(-26, 22); g.lineTo(-26, 0); g.arc(0, 0, 26, Math.PI, 0); g.lineTo(26, 22); g.closePath();
+  g.beginPath(); g.moveTo(-23, 22); g.lineTo(-23, 0); g.arc(0, 0, 23, Math.PI, 0); g.lineTo(23, 22); g.closePath();
   g.fillStyle = 'rgba(255,255,255,.3)'; g.fill();
   if (theme.outline) { g.strokeStyle = ui.ink; g.lineWidth = 3 + 2 * theme.outline; g.stroke(); }
   g.strokeStyle = rim; g.lineWidth = 3; g.stroke();
-  oval(g, 0, -28, 4.5); fill(g, theme, ui.accent, line(theme));
-  box(g, -32, 19, 64, 8, 4); fill(g, theme, wood, line(theme));
+  oval(g, 0, -25, 4); fill(g, theme, ui.accent, line(theme));
+  box(g, -29, 18, 58, 8, 4); fill(g, theme, wood, line(theme));
 }
 
 // Tied to the top of the slime that hangs.
@@ -102,7 +102,7 @@ export const sweets = {
 
   paint(g, theme, place, {hang}) {
     const {ui, wood, dark} = theme, {w, h, top, head, x, y, scale} = place, {menu, score, next} = spots(place);
-    const lower = 0.3 * head + 2, counter = y + scale * JAR.h - 12;  // as in style.css
+    const counter = y + scale * JAR.h - 12;
     wallpaper(g, theme, place, counter);
     box(g, -9, counter, w + 18, h - counter + 9, 0); fill(g, theme, wood, line(theme));
     g.fillStyle = dark ? 'rgba(0,0,0,.2)' : 'rgba(255,255,255,.35)'; g.fillRect(0, counter + theme.outline / 2, w, 5);
@@ -115,11 +115,12 @@ export const sweets = {
     }
 
     const n = 2 * Math.round(w / 58) + 1, pole = top + POLE;
-    awning(g, theme, 0, pole + 3, w, 0.3 * head - 11, n);
+    awning(g, theme, 0, pole + 3, w, 0.1 * head, n);
     box(g, -9, pole, w + 18, 6, 3); fill(g, theme, wood, line(theme));
-    sign(g, theme, score.x, score.y + lower + 6, pole + 3, head);
-    at(g, menu.x, menu.y + lower + 1, 1, 0, () => { sweet(g, theme, 21); bars(g, ui.on); });
-    at(g, next.x, next.y + lower, 1, 0, () => dome(g, theme));
+    // Score and next slime hang lower, as in style.css; the sweet keeps to the button, which must not get near a slime.
+    sign(g, theme, score.x, top + 0.63 * head + 4, pole + 3, head);
+    at(g, menu.x, menu.y + 10, 1, 0, () => { sweet(g, theme, 18.5); bars(g, ui.on); });
+    at(g, next.x, next.y + 12, 1, 0, () => dome(g, theme));
 
     glass(g, theme, place);
     for (const cx of [x - 3 * scale, x + scale * JAR.w + 3 * scale]) {

@@ -2,10 +2,10 @@
 // drops beside it, and it covers the ground. The slime that hangs is on a string of it.
 
 import {JAR} from '../body.js';
-import {fill, line, at, oval, box, bars, smile, glass, spots, trail} from '../scene.js';
+import {INKY, STRIP, fill, line, at, oval, box, bars, smile, glass, spots, trail} from '../scene.js';
 
-const STRIP = 8;    // of the solid colour at the top edge, see #topbar in style.css: the goo begins right under it
 const DROP = 31;    // half the width of the drops with the menu and the next slime
+const HOLE = 18;    // the radius of the holes in them: hole and name fit into the button
 const ASIDE = 12.5; // how far the next slime moves to the side, so that both are as far from the edge
 
 // What runs down from y: a list of [left, right, how far], from left to right. Between them the goo is `thick`,
@@ -70,7 +70,7 @@ function blob(g, theme, colour, r) {
   at(g, -0.42 * r, -1.32 * r, 1, -0.5, () => {
     oval(g, 0, 0, 0.24 * r, 0.11 * r); fill(g, theme, 'rgba(255,255,255,.7)');
   });
-  at(g, 0, -0.78 * r, 1, 0, () => smile(g, '#40263A', r / 24, {mood: 'happy'}));
+  at(g, 0, -0.78 * r, 1, 0, () => smile(g, INKY, r / 24, {mood: 'happy'}));
 }
 
 export const goo = {
@@ -78,12 +78,13 @@ export const goo = {
 
   paint(g, theme, place, {hang}) {
     const {ui} = theme, {w, h, top, head, x, y, scale, row} = place, {menu, next} = spots(place);
-    const edge = line(theme), from = top + STRIP, far = head / 54, right = next.x + ASIDE, lower = 0.3 * head - 15;  // as in style.css
+    const edge = line(theme), from = top + STRIP, far = head / 54;
+    const right = next.x + ASIDE, hole = next.y + 2;  // as in style.css
     const {low, half} = middle(place), m = w / 2, floor = y + scale * JAR.h;
     bubbles(g, theme, place, floor);
     if (hang) string(g, theme, place, hang);
 
-    const drop = 86 + lower;
+    const drop = 77;
     drips(g, -5, w + 5, from, 11, 0, [
       ...(menu.x > 60 ? thin(0, menu.x - DROP - 3, far, 0) : []), [menu.x - DROP, menu.x + DROP, drop],
       ...thin(menu.x + DROP + 3, m - half - 3, far, 0), [m - half, m + half, low - from],
@@ -94,11 +95,11 @@ export const goo = {
     for (const [cx, wide] of [[menu.x, 34], [m, 0.8 * half], [right, 34]]) {
       box(g, cx - wide / 2, from + 4, wide, 4.5, 2.2); g.fill();
     }
-    at(g, menu.x, menu.y + lower, 1, 0, () => {
-      oval(g, 0, 0, 20.5); fill(g, theme, ui.on, edge);
+    at(g, menu.x, hole, 1, 0, () => {
+      oval(g, 0, 0, HOLE); fill(g, theme, ui.on, edge);
       bars(g, theme.dark ? ui.main : ui.deep);
     });
-    oval(g, right, menu.y + lower, 20.5); fill(g, theme, ui.on, edge);
+    oval(g, right, hole, HOLE); fill(g, theme, ui.on, edge);
 
     // The ground, over the whole width.
     const hill = floor - 26;

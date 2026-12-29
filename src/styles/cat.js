@@ -1,9 +1,9 @@
 // The jar cat: it sits behind the jar with its paws on the rim and watches the slime that hangs in front of it.
 
 import {JAR} from '../body.js';
-import {HANG, fill, line, at, oval, box, bars, glass, spots} from '../scene.js';
+import {HANG, INKY, fill, line, at, oval, box, bars, glass, spots} from '../scene.js';
 
-const INKY = '#40263A', DEEP = '#17153F';  // its eyes, in light themes and in dark ones
+const DEEP = '#17153F';  // its eyes in dark themes
 const SMILE = 55;  // from the top of the head to under the mouth
 
 // Sizes are those of a jar 331 wide: s stretches them with the jar, k the face, which gets flatter on short screens.

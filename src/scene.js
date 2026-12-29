@@ -15,7 +15,7 @@ const BARE = 10, ROW = 42;     // under the jar, without the row of sizes and wi
 const ROOMY = 10;              // how much more than ROW it may get
 const EDGE = 11;               // between the inside of the jar and the row
 export const HANG = 2 * RADII[4] + 3;  // the biggest slime that drops reaches this far over the rim, in jar units
-const STRIP = 8;               // of the solid colour at the top edge, see #topbar in style.css
+export const STRIP = 8;        // of the solid colour at the top edge, see #topbar in style.css
 
 // Where everything goes on a page of that size: the rim and the scale of the jar, the width and height of the header,
 // and the row of sizes, or null where the jar would have to shrink for it. `safe` is what the phone covers at the top and
@@ -59,6 +59,7 @@ export function trail({w, scale, y}, from, hang) {
 
 /* ---------- drawing helpers ---------- */
 const TAU = 2 * Math.PI;
+export const INKY = '#40263A';  // eyes on light colours
 // Calls draw with x, y as the origin, turned and k times as big.
 export function at(g, x, y, k, turn, draw) {
   g.save(); g.translate(x, y); g.rotate(turn); g.scale(k, k); draw(); g.restore();

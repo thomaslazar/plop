@@ -127,11 +127,12 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 [data-style=diary] #coming{transform:translateY(9px) rotate(.06rad);transform-origin:25.5px 41px}
 [data-style=diary] #coming span{color:#55304A;font-size:17px}
 [data-style=diary] .crown{z-index:1}
-/* The sweet shop: the header hangs lower, under the awning. */
+/* The sweet shop: score and next slime hang lower, for the awning. The menu button stays: lower it would lie over a
+   slime at the wall. */
 [data-style=sweets]{--card:28px}
-[data-style=sweets] :is(#menuButton,#sign,#coming){transform:translateY(calc(var(--head)*.3 + 2px))}
-[data-style=sweets] #coming{padding-top:50px}
-[data-style=sweets] #score{font-size:calc(var(--head)*.53);-webkit-text-stroke:0}
+[data-style=sweets] #sign{transform:translateY(calc(var(--head)*.47 - 14px))}
+[data-style=sweets] #coming{transform:translateY(12px);padding-top:52px}
+[data-style=sweets] #score{font-size:calc(var(--head)*.5);line-height:calc(var(--head)*.42);-webkit-text-stroke:0}
 [data-style=sweets] .crown{z-index:1}
 /* The clouds: the puffs of a sheet stand out by 16px on three sides, and there is no shadow, which would lie on them. */
 [data-style=clouds] #sign{transform:translateY(calc(var(--head)*.37 - 7px))}
@@ -144,8 +145,8 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 [data-style=goo] #sign{transform:translateY(calc(var(--head)*.2 - 1px))}
 [data-style=goo] #score{font-size:calc(var(--head)*.53);color:var(--on);-webkit-text-stroke:0}
 [data-style=goo] :is(#best,#coming){color:var(--on)}
-[data-style=goo] #menuButton{transform:translateY(calc(var(--head)*.3 - 15px));color:var(--on)}
-[data-style=goo] #menuButton::after{content:attr(aria-label);position:absolute;top:55px;left:0;right:0;font-size:14px;
-  line-height:16px}
-[data-style=goo] #coming{transform:translate(12.5px,calc(var(--head)*.3 - 10px))}
+[data-style=goo] #menuButton{color:var(--on)}
+[data-style=goo] #menuButton::after{content:attr(aria-label);position:absolute;top:46px;left:0;right:0;font-size:14px;
+  line-height:16px;pointer-events:none}
+[data-style=goo] #coming{transform:translate(12.5px,2px);padding-top:42px}
 [data-style=goo] .crown{z-index:1}

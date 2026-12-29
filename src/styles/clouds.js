@@ -3,9 +3,8 @@
 
 import {JAR} from '../body.js';
 import {wall} from '../draw.js';
-import {HANG, fill, line, at, oval, box, bars, heart, smile, glass, spots, trail} from '../scene.js';
+import {HANG, STRIP, fill, line, at, oval, box, bars, heart, smile, glass, spots, trail} from '../scene.js';
 
-const STRIP = 8;      // of the solid colour at the top edge, see #topbar in style.css
 const BROWN = '#6A3B1E';  // the face of sun and moon
 const PUFFS = [[-34, 3, 19], [-14, -10, 24], [14, -8, 22], [35, 3, 18], [0, 8, 22]];
 const WIDE = [...PUFFS, [-30, -7, 20], [30, -7, 20]];  // with room for six digits
@@ -42,10 +41,11 @@ function sky(g, {page, sky: [high, low], dark}, {w, h, top}) {
   g.globalAlpha = 1;
 }
 
-// The sun, or the moon, stands between the header and the biggest slime that drops: its middle and how big it is.
+// The sun, or the moon, stands between the header and the biggest slime that drops: its middle and how big it is. On short
+// pages it is further from the edge, clear of the balloon of a slime at the wall.
 function where({w, wide, top, head, y, scale}) {
   const low = top + head, k = Math.min(1.5, (y - HANG * scale - low) / 50);
-  return {x: (w - wide) / 2 + 84, y: low + 26 * k, k};
+  return {x: (w - wide) / 2 + 84 + 28 * (1.5 - k), y: low + 26 * k, k};
 }
 function sun(g, theme, {k}, state) {
   const {ui, dark} = theme;

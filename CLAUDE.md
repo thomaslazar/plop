@@ -103,9 +103,11 @@ Read before changing behaviour:
   menu, and `styleOf(id)`. A new style goes into that list and `SHELL`; its name is in `lang/`, and what it changes in
   header and sheets (`--font`, `--card`, `--thick` ...) under `[data-style=id]` in `style.css`. The script in
   `index.html` sets that too before the first picture.
-  - What follows the hanging slime takes its box from `trail`: down to the rim, and the lower it starts, the cheaper.
-  - `sweets.js`: the sweet shop. The awning begins under the strip at the top edge, so the whole header hangs lower
-    there. The shelves come only on pages with room for them.
+  - The menu button keeps its touch area in every style, and its picture stays inside: lower down it would lie over a
+    slime at the left wall. What follows the hanging slime takes its box from `trail`: down to the rim, and the lower it
+    starts, the cheaper.
+  - `sweets.js`: the sweet shop. The awning begins under the strip at the top edge, so score and next slime hang lower.
+    The shelves come only on pages with room for them.
   - `clouds.js`: up in the clouds. The sky begins in the colour of the strip at the top edge. The balloon shrinks where
     there is little room under the header. Its sheets have puffs all round, so `.crown` is bigger than the sheet there.
   - `goo.js`: goo all over. The string hangs from the goo in the middle, behind all other goo. “Menu” under the button
@@ -120,9 +122,10 @@ Read before changing behaviour:
   old `plop-run`.
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).
-  - A sheet is a see-through `<dialog>` with a `.crown` canvas (the ornament of the style, `crown` in `src/styles/`) and a
-    `form`, the card. `open` closes all others; `cover` lays `#more` and `#wipe` over the sheet they came from, which stays
-    open but unseen, so closing goes back to it. Switches and themes are real inputs, unseen over canvases with slimes.
+  - A sheet is a see-through `<dialog>` with a `.crown` canvas (the ornament of the style, `crown` in `src/styles/`) and
+    a `form`, the card. The ornament is drawn again whenever the card changes its size (`dresser`). `open` closes all
+    others; `cover` lays `#more` and `#wipe` over the sheet they came from, which stays open but unseen, so closing goes
+    back to it. Switches and themes are real inputs, unseen over canvases with slimes.
   - Focus rings show only while `data-keys` is on the root: a key sets it, a touch removes it. iOS Safari counts the focus
     that `showModal` sets as `:focus-visible`, also after a touch.
   - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
