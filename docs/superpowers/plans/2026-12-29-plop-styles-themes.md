@@ -7,7 +7,7 @@
 **Tech stack:** vanilla HTML, CSS, ES modules, canvas 2D, `node --test`. No dependencies, no build step.
 **Spec:** `docs/superpowers/specs/2026-12-29-plop-styles-themes-design.md` (read it with every task). Reference picture: `docs/art/ui-mockup.html`.
 
-**Scope:** tasks 1 to 3 are pass 1. The owner tests it on the phones. Pass 2 is an outline and gets full steps after that test.
+**Scope:** tasks 1 to 3 are pass 1, which the owner has tested on the phones. Tasks 4 to 6 are pass 2.
 
 ## Global constraints
 
@@ -88,8 +88,61 @@ Consumes: CSS variables and radio group of task 1, `known`, the font and the dra
 
 Then: review of the whole of pass 1, deployment (approved by the owner for pass 1), test by the owner.
 
-## Pass 2 (outline)
+## Pass 2
 
-1. Style picker (`plop-style`) and the sticker diary with its font.
-2. Sweet shop, clouds, goo.
-3. Cosy window. Pictures of all 24 looks. What the test of pass 1 brought up.
+The owner has tested pass 1 and is content with it. The global constraints hold for pass 2 as well. In all tasks:
+
+- The look is that of the idea in `docs/art/ui-mockup.html`, in all four themes, fitted to the real layout. `layout` stays the same for all styles, so that the jar has the same size in each. Mockup sizes are for a jar 318 wide on a page of 375 x 680; short pages have a header of 54 px and only 48 px below it.
+- The menu button (at least 44 x 44), score, best score and next slime keep their places in the header in every style. Only what is drawn around them changes. The score has room for six digits.
+- Whatever moves lies in a box that its style names. With reduced motion nothing sways or floats by itself; what follows the finger still does.
+- The biggest slime that drops hides no face and no text of the scenery at 375 x 548. The scenery never covers the inside of the jar.
+- Where the mockup has a face in the scenery, it shows the mood (`happy`, `worried`, `plop`) **(call)**.
+- A new file goes into `SHELL`, `CLAUDE.md` and, if it is a font, into the notes on licences.
+
+Review focus of pass 2:
+
+- A style switched in the open menu, mid-round and during a merge: scenery, header, sheets, font and row change at once, and nothing of the old style stays (task 4).
+- An unknown, missing or blocked `plop-style` gives the cat, and a round of pass 1 goes on (task 4).
+- The menu with one more row still fits 375 x 548 without scrolling (task 4).
+- Balloon and goo string stay on the hanging slime while it is moved fast, over a high pile (which pushes the slime up) and after a drop, without traces (task 5).
+- Six digits of score and best score fit their sign in every style (tasks 4 to 6).
+
+## Task 4: choosing a style, and the sticker diary
+
+Files: create `src/styles/index.js`, `src/styles/diary.js`, `fonts/patrickhand.woff2`, `fonts/OFL-patrickhand.txt`; change `src/scene.js`, `src/styles/cat.js`, `src/ui.js`, `index.html`, `style.css`, `lang/en.json`, `sw.js`, `CLAUDE.md`, tests
+
+Produces:
+- `STYLES`: the styles in the order of the menu, and `styleOf(id)`, the cat for anything unknown.
+- A style: `{id, font?, paint(g, theme, place, state), parts(place, state), crown(g, theme, w, y)}`. `parts` replaces `changing`: a list of `{box: [x, y, w, h], key}`; a box is painted again when its key has changed. Boxes stay where they are until the next `fit`.
+- `state` gains `hang: {x, y, r}`: the centre and radius of the hanging slime in page pixels, or null while none hangs.
+- `paint` also draws what lies behind the header: the picture of the menu button, the sign of the score, and the frame of the next slime. The paw and the fish move from the SVG in `index.html` to `src/styles/cat.js`, so that there is one way to do it. The button stays a real, see-through `button` with visible focus and a visible press.
+
+- [ ] Test: `styleOf('nope')`, `styleOf(null)`, `styleOf('toString')` give the cat. Test over all `STYLES`, themes and the page sizes of `tests/layout.test.mjs`, with a recording context: `paint` and `crown` do not throw, and every box of `parts` lies on the page. Later styles are covered by it without a new test.
+- [ ] Move the cat to the new interface. It looks as before: compare pictures before and after.
+- [ ] Menu: a radio group “Style” above “Theme”, six wide when all are there, each option a small round picture painted by code (`icon(g, theme)` of the style) in the colours of the current theme, named for screen readers: “Sweet shop”, “Clouds”, “Goo”, “Jar cat”, “Sticker diary”, “Cosy window”. Only styles in `STYLES` are shown. It works at once, is stored in `plop-style`, and calls `logSwitch(plays, 'style', id)`. On short screens the gaps get smaller so that nothing scrolls, with six options too.
+- [ ] Sticker diary as idea E: paper with its pattern, tape, a note for the score, a photo of the next slime, stickers, everything in Patrick Hand (`font`), also in the sheets and for the floating points. Both fonts are kept offline; `@font-face` with `font-display: swap`; canvas texts are painted again once it has loaded. Its row of sizes looks like stamps if that works in the shared `sizes`, otherwise as it is.
+- [ ] Pictures: cat and diary in all four themes at 375 x 548 and 390 x 844, playing, menu and end; looked at.
+- [ ] Commit: `feat: add a choice of styles and the sticker diary`.
+
+## Task 5: sweet shop, clouds and goo
+
+Files: create `src/styles/sweets.js`, `src/styles/clouds.js`, `src/styles/goo.js`; change `src/styles/index.js`, `sw.js`, `CLAUDE.md`, others only where a style needs it
+
+- [ ] Sweet shop as idea A: striped awning with scallops, hanging score sign, glass dome over the next slime, wrapped sweet as menu button.
+- [ ] Clouds as idea B: smiling sun, or moon in the dark theme; score in a cloud; the hanging slime on a balloon that follows it; the next slime in a soap bubble. Uses `sky`.
+- [ ] Goo as idea C: goo drips from below the top strip, in the colour of the strip where it meets it or starting clearly under it; score, menu and next slime in it; the hanging slime on a stretchy string; goo ground over the whole width, no oval.
+- [ ] Awning and goo start below `#topbar`, which stays one solid colour of the page, without a seam that looks like a mistake.
+- [ ] Balloon and string need no repaint of the whole page: boxes only. `?dev`: drawing time per frame while aiming, against the cat, in the report.
+- [ ] Pictures as in task 4 for the three, also while aiming at both walls and with a high pile; looked at.
+- [ ] Commit per style: `feat: add the sweet shop style` and so on.
+
+## Task 6: cosy window and all 24 looks
+
+Files: create `src/styles/window.js`; change `src/styles/index.js`, `sw.js`, `CLAUDE.md`, `README.md`, `ROADMAP.md` where they speak of styles
+
+- [ ] Cosy window as idea F: window with day or night outside (night in the dark theme), curtains, plant, mug, score, menu button and next slime in matching frames, the row of sizes on the sill. Uses `sky` and `wood`.
+- [ ] One sheet of pictures with all 24 looks at 375 x 548 and one at 390 x 844, playing with a half-full jar, and one with the menu of each style. Looked at together: overlaps, cut parts, unreadable texts, looks that fall behind the others. Repair what falls behind, in any style.
+- [ ] Drawing time per frame for all six styles in `night`, in the report.
+- [ ] Commit: `feat: add the cosy window style`.
+
+Then: review of the whole of pass 2, deployment (approved by the owner on 2026-12-29).
