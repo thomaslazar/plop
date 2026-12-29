@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JAR, RADII, addBody} from '../src/body.js';
 import {createGame, drop, tick, saveGame, loadGame, levelOf} from '../src/core.js';
-import {logFrom, startRound, resumes, setOn, logDrop, logTick, logSticky, logSpeed, closeRound, packed, fileOf}
+import {logFrom, startRound, resumes, setOn, logDrop, logTick, logSwitch, logSpeed, closeRound, packed, fileOf}
   from '../src/plays.js';
 import {report} from '../tools/plays.mjs';
 import {seconds} from './shape.mjs';
@@ -11,7 +11,7 @@ const play = (log, game, s) => { for (let i = 0; i < seconds(s); i++) logTick(lo
 const started = (seed = 1, on = true) => {
   const log = logFrom(null), game = createGame(seed, false);
   setOn(log, on);
-  if (on) startRound(log, game, {at: '2026-12-28T10:00:00.000Z', build: 'dev'});
+  if (on) startRound(log, game, {at: '2026-12-28T10:00:00.000Z', build: 'dev', theme: 'jelly', style: 'cat'});
   return {log, game};
 };
 
@@ -23,7 +23,7 @@ test('a round is recorded with its drops, across a reload, and shows up in the r
   play(log, game, 2);
   log = logFrom(JSON.parse(packed(log))); game = loadGame(saveGame(game));
   assert.ok(resumes(log, game));
-  logSticky(log, false);
+  logSwitch(log, 'sticky', false);
   logDrop(log, game, 200); drop(game, 200);
   logSpeed(log, {frames: 100, time: 1800.4, slow: 2});
   closeRound(log);
@@ -36,6 +36,25 @@ test('a round is recorded with its drops, across a reload, and shows up in the r
     ['left', false, seconds(2), 100, 1, 100, 1800, 2]);
   assert.match(report([JSON.parse(fileOf(log, 'iPhone Safari', new Date()).text)]),
     /1 rounds[\s\S]*iPhone Safari, dev: 18\.0 ms per frame, 2\.0% slow/);
+});
+
+test('a round holds how it was played, and that something was switched while it went on', () => {
+  const {log, game} = started();
+  const how = () => { const {sticky, theme, style} = log.rounds[0]; return [sticky, theme, style]; };
+  assert.deepEqual(how(), [false, 'jelly', 'cat']);
+  logSwitch(log, 'theme', 'jelly');
+  assert.deepEqual(how(), [false, 'jelly', 'cat']);
+  logSwitch(log, 'theme', 'night'); logSwitch(log, 'theme', 'jelly'); logSwitch(log, 'sticky', true);
+  assert.deepEqual(how(), ['mixed', 'mixed', 'cat']);
+  closeRound(log);
+  logSwitch(log, 'style', 'clouds');
+  assert.equal(log.rounds[0].style, 'cat');
+  // From before there were themes.
+  for (const r of log.rounds) { delete r.theme; delete r.style; r.end = null; }
+  const old = logFrom(JSON.parse(packed(log)));
+  assert.deepEqual(old, log);
+  assert.ok(resumes(old, game));
+  assert.match(report([JSON.parse(fileOf(old, '', new Date()).text)]), /1 rounds/);
 });
 
 test('merges, the lose clock and the loss are counted', () => {

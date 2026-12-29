@@ -13,8 +13,8 @@ function measure({scale, x, y, top, head}) {
   return {s, k, m: x + scale * JAR.w / 2, under, crown: under - SMILE * k, right: x + scale * JAR.w};
 }
 
-// One ear at the origin, 72 high. The sheets wear them too.
-export function ear(g, theme) {
+// One ear at the origin, 72 high.
+function ear(g, theme) {
   const {coat, inner, edge} = theme.fur;
   g.beginPath(); g.moveTo(-32, 26); g.quadraticCurveTo(-22, -44, 0, -46); g.quadraticCurveTo(22, -44, 32, 26);
   g.closePath(); fill(g, theme, coat, edge);
@@ -112,6 +112,10 @@ export const cat = {
       for (const d of [-9, 9]) { g.moveTo(d, 6); g.lineTo(d, 16); }
       g.stroke();
     });
+  },
+
+  crown(g, theme, w, y) {
+    for (const i of [-1, 1]) at(g, w / 2 + i * (w / 2 - 58), y - 4, 1, 0.28 * i, () => ear(g, theme));
   },
 
   changing(place) {

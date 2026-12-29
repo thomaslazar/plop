@@ -43,8 +43,9 @@ try {
 <!-- Only with ?dev in the address, and not translated. -->
 <div id="dev" hidden><button id="fill">Fill jar</button><pre id="readout"></pre></div>
 
-<dialog id="menu" aria-labelledby="menuTitle"><form method="dialog">
-  <h2 id="menuTitle" data-t="menu"></h2>
+<!-- Every sheet is a card with the ornament of the style behind its top edge. #more and #wipe lie over the one before. -->
+<dialog id="menu" aria-labelledby="menuTitle"><canvas class="crown" aria-hidden="true"></canvas><form method="dialog">
+  <h2 id="menuTitle" data-t="break"></h2>
   <button data-t="keepPlaying"></button>
   <div class="pair">
     <button type="button" id="again" class="quiet" data-t="newGame"></button>
@@ -57,32 +58,38 @@ try {
     <label><input type="radio" name="theme" value="day" data-label="day"><canvas></canvas></label>
     <label><input type="radio" name="theme" value="night" data-label="night"><canvas></canvas></label>
   </div>
-  <label><span data-t="sticky"></span><input type="checkbox" role="switch" switch id="sticky"></label>
-  <label><span data-t="log"></span><input type="checkbox" role="switch" switch id="log" aria-describedby="logText"></label>
+  <label class="switch"><span data-t="sticky"></span><input type="checkbox" role="switch" switch id="sticky"><span class="track" aria-hidden="true"><canvas></canvas><canvas></canvas></span></label>
+  <button type="button" id="moreButton" class="plain" data-t="more"></button>
+</form></dialog>
+<dialog id="more" aria-labelledby="moreTitle"><canvas class="crown" aria-hidden="true"></canvas><form method="dialog">
+  <h2 id="moreTitle" data-t="more"></h2>
+  <label class="switch"><span data-t="log"></span><input type="checkbox" role="switch" switch id="log" aria-describedby="logText"><span class="track" aria-hidden="true"><canvas></canvas><canvas></canvas></span></label>
   <p id="logText" data-t="logText"></p>
   <p id="logCount"></p>
   <div id="logButtons" class="pair">
     <button type="button" id="download" class="quiet" data-t="logDownload"></button>
     <button type="button" id="clear" class="quiet" data-t="logClear"></button>
   </div>
+  <button data-t="back"></button>
   <p id="build"></p>
 </form></dialog>
-<dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText"><form method="dialog">
+<dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText"><canvas class="crown" aria-hidden="true"></canvas><form method="dialog">
   <h2 id="askTitle" data-t="ask"></h2>
   <p id="askText" data-t="askText"></p>
   <button data-t="keepPlaying"></button>
   <button id="sure" class="quiet" data-t="newGame"></button>
 </form></dialog>
-<dialog id="wipe" aria-labelledby="wipeTitle" aria-describedby="wipeText"><form method="dialog">
+<dialog id="wipe" aria-labelledby="wipeTitle" aria-describedby="wipeText"><canvas class="crown" aria-hidden="true"></canvas><form method="dialog">
   <h2 id="wipeTitle" data-t="logAsk"></h2>
   <p id="wipeText" data-t="logAskText"></p>
   <button data-t="logKeep"></button>
   <button id="wiped" class="quiet" data-t="logClear"></button>
 </form></dialog>
-<dialog id="end" aria-labelledby="endTitle" aria-describedby="result"><form method="dialog">
+<dialog id="end" aria-labelledby="endTitle" aria-describedby="biggest scoreTitle endScore endBest"><canvas class="crown" aria-hidden="true"></canvas><form method="dialog">
   <h2 id="endTitle" data-t="over"></h2>
-  <div id="result"><p data-t="score"></p><p id="endScore"></p><p id="endBest"></p></div>
-  <button data-t="newGame"></button>
+  <div id="prize"><canvas id="biggest" role="img"></canvas><svg viewBox="-100 -50 200 100" aria-hidden="true"><g class="stars"><path transform="translate(-72 -30)rotate(-17)" d="M0-9 2.8-3.8 8.6-2.8 4.5 1.4 5.3 7.3 0 4.7-5.3 7.3-4.5 1.4-8.6-2.8-2.8-3.8Z"/><path transform="translate(74 -18)rotate(17)scale(1.33)" d="M0-9 2.8-3.8 8.6-2.8 4.5 1.4 5.3 7.3 0 4.7-5.3 7.3-4.5 1.4-8.6-2.8-2.8-3.8Z"/></g><path class="main" transform="translate(66 34)rotate(12)" d="M0 7C-13-2-6-9 0-3 6-9 13-2 0 7Z"/></svg></div>
+  <p id="scoreTitle" data-t="score" hidden></p><p id="endScore"></p><p id="endBest"></p>
+  <button data-t="again"></button>
 </form></dialog>
 <div id="turn" data-t="turn"></div>
 <script type="module" src="src/ui.js"></script>

@@ -10,7 +10,7 @@ import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 import {t, translate} from './lang.js';
-import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSticky, logDrop, logTick, logSpeed,
+import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSwitch, logDrop, logTick, logSpeed,
   packed, fileOf} from './plays.js';
 
 const BUILD = 'dev';      // the deployment puts its date and time here
@@ -44,11 +44,11 @@ const storedBest = () => Math.max(0, Math.floor(store.get('plop-best')) || 0);
 function saved() {
   try {
     const data = JSON.parse(store.get('plop-run')), game = loadGame(data);
-    return game && {game, record: data.record === true};
+    return game && {game, record: data.record === true, biggest: RADII[data.biggest] ? data.biggest : 0};
   } catch { return null; }  // broken JSON
 }
 function saveRun() {
-  if (!filled) keep('plop-run', JSON.stringify({...saveGame(game), record}));
+  if (!filled) keep('plop-run', JSON.stringify({...saveGame(game), record, biggest}));
 }
 // With the play log, which is too long to be written after every drop.
 function save() {
@@ -68,7 +68,8 @@ function savePlays() {
 // Starts to record the round on screen, if the log is on.
 function recordRound() {
   if (!plays.on || filled || game.over) return;
-  startRound(plays, game, {at: new Date().toISOString(), build: BUILD});
+  startRound(plays, game, {at: new Date().toISOString(), build: BUILD,
+    theme: document.documentElement.dataset.theme, style: cat.id});
   Object.assign(logged, startCount(performance.now()));
 }
 function showLog() {
@@ -94,6 +95,7 @@ function download() {
 /* ---------- game ---------- */
 export let game;       // exported for checks with tools/shot.mjs
 let record = false;    // whether this round has beaten the best score
+let biggest = 0;       // level of the biggest slime of this round, which a big plop may have taken
 let filled = false;    // a jar filled for a speed check: no merges, no score, nothing saved
 let best = storedBest();
 let droplets = [], floats = [], wait = 0, ending;
@@ -105,8 +107,9 @@ const hand = {x: JAR.w / 2};
 let rolls = 0;
 const chance = () => roll(1, rolls++);  // for what does not matter to the round
 
-function begin(next, beaten = false) {
+function begin(next, beaten = false, most = 0) {
   game = next; record = beaten;
+  biggest = Math.max(most, ...game.world.bodies.map(b => b.level));
   setSticky(game.world, sticky);
   droplets = []; floats = []; filled = false; glad = 0;
   clearTimeout(ending);
@@ -130,7 +133,9 @@ function newRound() {
 
 function release(x) {
   if (plays.on && !filled) logDrop(plays, game, x);
-  if (!drop(game, x)) return;
+  const slime = drop(game, x);
+  if (!slime) return;
+  biggest = Math.max(biggest, slime.level);
   showHand();
   saveRun();
 }
@@ -149,6 +154,7 @@ function advance() {
     for (const e of events) {
       if (e.type === 'merge') {
         painter.join(e.id, e.gone);
+        biggest = Math.max(biggest, e.level);  // null counts as 0
         if (e.level >= known) learn([e]);
       }
       if (e.type === 'plop' && !game.over) {  // the jar freezes with the loss
@@ -179,16 +185,26 @@ function splash({x, y, level}) {
 const painter = createPainter(canvas, calm), {view} = painter, preview = createPainter($('next'));
 const scene = createScene($('scene'), calm);
 scene.setStyle(cat);
+// The slimes on the sheets: two on each switch, for off and on, and the biggest one of the round.
+const knobs = [...document.querySelectorAll('.track canvas')].map(c => createPainter(c)), prize = createPainter($('biggest'));
+function showSlimes() {
+  knobs.forEach(({show}, i) => show(i % 2 ? 4 : 0, 36, devicePixelRatio, 13));  // 36 and 126: as in style.css
+  prize.show(biggest, 126, devicePixelRatio, 48);
+  $('biggest').setAttribute('aria-label', t('biggest', {n: biggest + 1}));
+}
 // Colours the jar, the next slime, the page and the sheets.
 function setTheme(id) {
   const theme = themeOf(id), {style, dataset} = document.documentElement;
-  for (const part of [painter, preview, scene]) part.setTheme(theme);
+  for (const part of [painter, preview, scene, prize, ...knobs]) part.setTheme(theme);
   dataset.theme = theme.id;  // the page, see style.css
   document.querySelector('meta[name=theme-color]').content = theme.page[0];
   for (const [name, colour] of Object.entries(theme.ui)) style.setProperty(`--${name}`, colour);
   style.setProperty('--outline', theme.outline);
+  style.setProperty('--rim', theme.rim);
+  style.setProperty('--shade', theme.dark ? '#08081E9E' : `${theme.ui.ink}80`);  // over the page behind a sheet
   style.colorScheme = theme.dark ? 'dark' : 'light';
   $('themes').querySelector(`[value=${theme.id}]`).checked = true;
+  showSlimes(); dress();
 }
 let wide = 0;       // the last width of the canvas
 let stale = true;   // whether the picture has to be painted although no slime moves
@@ -204,6 +220,7 @@ function fit() {
   painter.fit(w, h, devicePixelRatio, place);
   scene.fit(place, devicePixelRatio);
   paint(0); paintScene(performance.now());  // a resized canvas is empty
+  showSlimes(); dress();
 }
 
 function paint(steps) {
@@ -234,33 +251,42 @@ function showScore() {
 }
 
 /* ---------- sheets ---------- */
-const sheets = [$('menu'), $('ask'), $('wipe'), $('end')];
+const sheets = [$('menu'), $('more'), $('ask'), $('wipe'), $('end')];
 // Whether the jar stands still.
 const resting = () => game.over || sideways.matches || sheets.some(s => s.open);
 
 function open(sheet) {
   letGo();
   for (const s of sheets) s.close();
-  sheet.showModal();
+  cover(sheet);
+}
+// Closing this one goes back to the sheet it lies over.
+function cover(sheet) { sheet.showModal(); dress(); }
+// What the style puts on the sheets that are open.
+function dress() {
+  for (const s of sheets) if (s.open) scene.crown(s.querySelector('.crown'), devicePixelRatio);
 }
 function end() {
   showScore();
   $('endScore').textContent = game.score;
   $('endBest').textContent = record ? t('newBest') : t('best', {n: best});
-  $('endBest').classList.toggle('new', record);
+  $('end').classList.toggle('new', record);
+  showSlimes();
   ending = setTimeout(open, PAUSE, $('end'));
 }
 for (const s of sheets) s.addEventListener('close', () => { stale = true; });
 $('menuButton').addEventListener('click', () => {
   $('sticky').checked = sticky;
-  showLog();
   open($('menu'));
 });
+$('moreButton').addEventListener('click', () => { showLog(); cover($('more')); });
 $('themes').addEventListener('change', e => {
   setTheme(e.target.value);
   store.set('plop-theme', e.target.value);
+  logSwitch(plays, 'theme', e.target.value);
   showHand();
   stale = true;
+  save();
 });
 $('log').addEventListener('change', () => {
   setOn(plays, $('log').checked);
@@ -269,16 +295,18 @@ $('log').addEventListener('change', () => {
   showLog();
 });
 $('download').addEventListener('click', download);
-$('clear').addEventListener('click', () => open($('wipe')));
-$('wiped').addEventListener('click', () => { clearLog(plays); savePlays(); });
+$('clear').addEventListener('click', () => cover($('wipe')));
+$('wiped').addEventListener('click', () => { clearLog(plays); savePlays(); showLog(); });
+$('wipe').addEventListener('close', () => { if ($('logButtons').hidden) $('log').focus(); });  // “Clear log” is gone
 // The phone's share menu where there is one, otherwise the link is copied, or shown if that is not allowed either.
 $('share').addEventListener('click', async () => {
   const url = location.origin + location.pathname;
   if (navigator.share) return navigator.share({title: 'Plop', text: t('shareText'), url}).catch(() => {});
   let answer = t('linkCopied');
   try { await navigator.clipboard.writeText(url); } catch { answer = url; }
-  $('share').textContent = answer;
-  setTimeout(() => { $('share').textContent = t('share'); }, 3000);
+  const say = text => { $('share').textContent = text; $('share').classList.toggle('address', text === url); };
+  say(answer);
+  setTimeout(say, 3000, t('share'));
 });
 $('again').addEventListener('click', () => open($('ask')));
 $('sure').addEventListener('click', newRound);
@@ -287,7 +315,7 @@ $('sticky').addEventListener('change', () => {
   sticky = $('sticky').checked;
   store.set('plop-sticky', sticky ? 'on' : 'off');
   setSticky(game.world, sticky);
-  logSticky(plays, sticky);
+  logSwitch(plays, 'sticky', sticky);
   stale = true;
   save(); restart();
 });
@@ -377,12 +405,12 @@ for (const input of $('themes').querySelectorAll('input')) {  // each choice is 
   const {setTheme, show} = createPainter(input.nextElementSibling);
   const theme = themeOf(input.value);
   setTheme(theme);
-  input.nextElementSibling.style.background = theme.page[0];
-  show(4, 52, devicePixelRatio, 19);  // 52: as in style.css
+  input.nextElementSibling.style.background = theme.page[1];
+  show({jelly: 1, book: 2, day: 6, night: 3}[input.value], 50, devicePixelRatio, 17);  // 50: as in style.css
 }
 const run = saved();
 if (run) {
-  begin(run.game, run.record);
+  begin(run.game, run.record, run.biggest);
   if (!resumes(plays, game)) recordRound();
 } else newRound();
 const sizer = new ResizeObserver(fit);

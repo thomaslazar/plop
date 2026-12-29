@@ -96,16 +96,21 @@ Read before changing behaviour:
   the row of sizes go; `head` starts below `top`, what the phone covers), `createScene`, and drawing helpers for styles.
   - It is painted whole after a new page size, theme or known slime size, otherwise only the boxes that `changing` of the
     style names. Whatever moves has to stay inside its box, or it leaves traces.
-- `src/styles/cat.js`: the jar cat. A style is `{id, paint, changing}`, see `createScene`. `ear` is for the sheets too. Its
+- `src/styles/cat.js`: the jar cat. A style is `{id, paint, changing, crown}`, see `createScene`. Its
   mouth stays above `HANG`, the room for the biggest slime that drops. Paw button and fish are SVG in `index.html`.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
+  A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
   The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB, and `keep` in `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an
   old `plop-run`.
 - `index.html`, `style.css`, `src/ui.js`: the page: header, jar, input, storage and the sheets, which are `<dialog>`s. The
   jar stands still while one is open or the phone is held sideways (`resting`).
-  - Storage: `plop-run` (the round and `record`, whether it has beaten the best score; written after each drop, when the
-    page is hidden, and at the end, or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`),
+  - A sheet is a see-through `<dialog>` with a `.crown` canvas (the ornament of the style, `crown` in `src/styles/`) and a
+    `form`, the card. `open` closes all others; `cover` lays `#more` and `#wipe` over the sheet they came from, which stays
+    open but unseen, so closing goes back to it. Switches and themes are real inputs, unseen over canvases with slimes.
+  - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
+    biggest slime; written after each drop, when the page is hidden, and at the end, or a reload would undo a loss),
+    `plop-best`, `plop-sticky` (`on`, `off`),
     `plop-theme` (a key of `THEMES`), `plop-sizes` (how many sizes have been made, 5 to 10), `plop-plays` (see
     `src/plays.js`). There may be a second tab: read `plop-best` and `plop-sizes` again before writing them.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or

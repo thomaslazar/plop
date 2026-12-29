@@ -63,10 +63,12 @@ export function glass(g, theme, {scale, x, y}) {
 /* ---------- the scene ---------- */
 const BLINK = 150;     // ms the eyes are closed
 const SWING = 2.2;     // how fast the tail sways, radians/s
+const CROWN = 52;      // px over a sheet for what it wears, as in style.css
 
-// A style is {id, paint(g, theme, place, state), changing(place)}. `place` is what `layout` gives, the state
-// {look, mood, blink, sway}: where the eyes look and the tail is, both -1 to 1. `changing` gives the boxes [x, y, w, h]
-// that hold all that changes, `face` with look, mood and blink, and `tail` with sway.
+// A style is {id, paint(g, theme, place, state), changing(place), crown(g, theme, w, y)}.
+// `place` is what `layout` gives, the state {look, mood, blink, sway}: where the eyes look and the tail is, both -1 to 1.
+// `changing` gives the boxes [x, y, w, h] that hold all that changes, `face` with look, mood and blink, and `tail` with
+// sway. `crown` paints what a sheet w wide wears, behind it, with its top edge at y.
 // calm: the tail stays still.
 export function createScene(canvas, calm = false) {
   const g = canvas.getContext('2d', {alpha: false}), stamp = document.createElement('canvas');
@@ -115,6 +117,15 @@ export function createScene(canvas, calm = false) {
     g.restore();
   }
 
+  // On the canvas of a sheet that is open.
+  function crown(sheet, dots) {
+    const c = sheet.getContext('2d'), {clientWidth: w, clientHeight: h} = sheet;
+    sheet.width = Math.round(w * dots); sheet.height = Math.round(h * dots);
+    c.scale(dots, dots);
+    c.lineCap = c.lineJoin = 'round';
+    style.crown(c, theme, w, CROWN);
+  }
+
   function page() {
     const f = g.createLinearGradient(0, place.top + STRIP, 0, place.h);
     f.addColorStop(0, theme.page[0]); f.addColorStop(1, theme.page[1]);
@@ -138,5 +149,5 @@ export function createScene(canvas, calm = false) {
     }
   }
 
-  return {fit, setTheme, setStyle, paint};
+  return {fit, setTheme, setStyle, paint, crown};
 }

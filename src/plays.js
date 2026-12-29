@@ -17,10 +17,10 @@ const running = log => { const r = log.rounds.at(-1); return r && r.end === null
 
 export const closeRound = (log, end = 'left') => { const r = running(log); if (r) r.end = end; };
 
-export function startRound(log, game, {at, build}) {
+export function startRound(log, game, {at, build, theme, style}) {
   closeRound(log);
-  log.rounds.push({at, build, seed: game.seed, sticky: game.world.sticky, end: null, time: game.time,
-    score: game.score, biggest: Math.max(0, ...game.world.bodies.map(b => b.level + 1)),
+  log.rounds.push({at, build, theme, style, seed: game.seed, sticky: game.world.sticky, end: null,
+    time: game.time, score: game.score, biggest: Math.max(0, ...game.world.bodies.map(b => b.level + 1)),
     merges: RADII.map(() => 0), plops: 0, clocks: 0, survived: 0, clock: false,
     frames: 0, ms: 0, slow: 0, drops: []});
 }
@@ -35,9 +35,10 @@ export function setOn(log, on) {
 // Clearing keeps the round that goes on.
 export const clearLog = log => { log.rounds = log.rounds.filter(r => r === running(log)); };
 
-export function logSticky(log, sticky) {
+// The player has changed `sticky`, `theme` or `style`.
+export function logSwitch(log, key, value) {
   const r = running(log);
-  if (r && r.sticky !== sticky) r.sticky = 'mixed';
+  if (r && r[key] !== value) r[key] = 'mixed';
 }
 
 // Call before the drop: `level` and the height of the pile are those the player saw. `x` is where it was let go.

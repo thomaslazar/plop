@@ -18,7 +18,7 @@ const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(lig
 test('texts are easy to read in every theme', () => {
   for (const [id, {page, ui}] of Object.entries(THEMES)) {
     for (const [text, ground] of [[ui.ink, ui.paper], [ui.ink, ui.soft], [ui.on, ui.main], [ui.ink, page[0]],
-      [ui.main, ui.paper]]) {  // the last one is “New best score!”
+      [ui.main, ui.paper]]) {  // the last one is the score at the end of a round
       assert.ok(contrast(text, ground) >= 4.5, `${id}: ${text} on ${ground} is ${contrast(text, ground)}`);
     }
   }
