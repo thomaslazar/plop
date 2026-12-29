@@ -284,7 +284,7 @@ function open(sheet) {
   cover(sheet);
 }
 // Closing this one goes back to the sheet it lies over.
-function cover(sheet) { sheet.showModal(); dress(); }
+const cover = sheet => sheet.showModal();
 // What the style puts on the sheets that are open.
 function dress() {
   for (const s of sheets) if (s.open) scene.crown(s.querySelector('.crown'), devicePixelRatio);
@@ -297,7 +297,11 @@ function end() {
   showSlimes();
   ending = setTimeout(open, PAUSE, $('end'));
 }
-for (const s of sheets) s.addEventListener('close', () => { stale = true; });
+const dresser = new ResizeObserver(dress);  // when a sheet opens, or gets higher or lower while it is open
+for (const s of sheets) {
+  s.addEventListener('close', () => { stale = true; });
+  dresser.observe(s.querySelector('form'));
+}
 $('menuButton').addEventListener('click', () => {
   $('sticky').checked = sticky;
   open($('menu'));
