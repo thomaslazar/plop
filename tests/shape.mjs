@@ -176,3 +176,6 @@ export function watch(world, id, s, each = () => {}) {
   assert.ok(rise <= CAP, `rises at ${rise}`);
   assert.ok(move < 13, `a point jumps by ${move}`);
 }
+
+// Sizes of the page, and what the phone covers at the top and the bottom.
+export const PHONES = [[375, 548], [375, 629], [390, 664], [375, 647], [375, 812, 50, 34], [390, 844, 47, 34]];

@@ -94,10 +94,18 @@ Read before changing behaviour:
   (`--main`, `--ink` ...).
 - `src/scene.js`: the scenery on `#scene`, the opaque canvas behind `#jar`: `layout` (pure: where the jar, the header and
   the row of sizes go; `head` starts below `top`, what the phone covers), `createScene`, and drawing helpers for styles.
-  - It is painted whole after a new page size, theme or known slime size, otherwise only the boxes that `changing` of the
-    style names. Whatever moves has to stay inside its box, or it leaves traces.
-- `src/styles/cat.js`: the jar cat. A style is `{id, paint, changing, crown}`, see `createScene`. Its
-  mouth stays above `HANG`, the room for the biggest slime that drops. Paw button and fish are SVG in `index.html`.
+  - It is painted whole after a new page size, theme, style or known slime size, otherwise only the boxes of `parts` of
+    the style whose key has changed. Whatever moves has to stay inside its box, or it leaves traces.
+  - `spots` says where the header has the menu button, the scores and the next slime, `slots` where the sizes lie. The
+    places of the header are also in `style.css`: change both.
+- `src/styles/`: one file per style, `{id, font, paint, parts, crown, icon}`, described above `createScene`. A style also
+  paints what lies behind the header; the button there is see-through. `index.js` has `STYLES`, in the order of the
+  menu, and `styleOf(id)`. A new style goes into that list and `SHELL`; its name is in `lang/`, and what it changes in
+  header and sheets (`--font`, `--card`, `--thick` ...) under `[data-style=id]` in `style.css`. The script in
+  `index.html` sets that too before the first picture.
+  - `cat.js`: the jar cat. Its mouth stays above `HANG`, the room for the biggest slime that drops.
+  - `diary.js`: the sticker diary. Its page has the one colour of the strip at the top edge. The digits of Patrick Hand
+    differ in width, so with a `font` each digit of the score is an element of its own.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
@@ -111,12 +119,13 @@ Read before changing behaviour:
   - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
     biggest slime; written after each drop, when the page is hidden, and at the end, or a reload would undo a loss),
     `plop-best`, `plop-sticky` (`on`, `off`),
-    `plop-theme` (a key of `THEMES`), `plop-sizes` (how many sizes have been made, 5 to 10), `plop-plays` (see
+    `plop-theme` (a key of `THEMES`), `plop-style` (the `id` of a style), `plop-sizes` (how many sizes have been made, 5 to 10), `plop-plays` (see
     `src/plays.js`). There may be a second tab: read `plop-best` and `plop-sizes` again before writing them.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.
-- `fonts/`: Baloo 2 (Latin, weights 600 to 800) with its licence. Text on a canvas is painted again once it has loaded.
+- `fonts/`: Baloo 2 (Latin, weights 600 to 800) and Patrick Hand (one weight), with their licences (OFL). Text on a
+  canvas is painted again once they have loaded.
 - `src/lang.js`, `lang/en.json`: the texts: `t(key, values)`, and `data-t` and `data-label` in `index.html`.
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. The
   pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
@@ -128,7 +137,8 @@ Read before changing behaviour:
   replaces `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `index.html`,
   `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `themes`
-  (contrast), `layout` (the screen on every phone), `body` (one slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast
+  (contrast), `layout` (the screen on every phone), `styles` (every
+  style in every theme on every phone), `body` (one slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast
   drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep` (finished games come to rest),
   `sticky` (joined slimes, and the switch), `core` (points and lose clocks), `save`. `shape.mjs` holds the shared
   helpers. Keep slow tests spread over the files, which run in parallel.

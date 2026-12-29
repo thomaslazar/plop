@@ -48,6 +48,9 @@ const milky = (a, b, t) => {
 const length = (x, y) => Math.sqrt(x * x + y * y);  // Math.hypot costs more
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
+// The font of a text on a canvas, that of the style or Baloo 2. The others have one weight.
+export const type = (size, font) => `${font ? 400 : 800} ${size}px "${font ?? 'Baloo 2'}", system-ui, sans-serif`;
+
 /* ---------- shape ---------- */
 // Down the left wall of the jar, along the floor and up again, o outside of it, in jar units.
 export function wall(g, o) {
@@ -230,8 +233,9 @@ export function sway(s, m, vx, vy, steps) {
 // calm: less movement in everything that is not a slime. Call `setTheme` before the first picture.
 export function createPainter(canvas, calm = false) {
   const g = canvas.getContext('2d');
-  // CSS pixels per jar unit, where the rim starts, and the lower end of the header.
-  const view = {scale: 1, x: 0, y: 0, high: 0, ratio: 1};
+  // CSS pixels per jar unit, where the rim starts, the lower end of the header, and the slime that hangs, in page pixels.
+  const view = {scale: 1, x: 0, y: 0, high: 0, ratio: 1, hang: null};
+  let font;
   const round = RADII.map((_, level) => { const b = {}; setSize(b, level); return b.rest; });
   // Of the theme: `tones` has one entry per level, and the slimes hold these very arrays, so that what is made once per
   // level is found by them: light inside, halo, colours of the skin and the bright rim, goo.
@@ -251,6 +255,8 @@ export function createPainter(canvas, calm = false) {
       tint(s, b.level);
     }
   }
+  // The points of merges; without it in Baloo 2.
+  function setFont(next) { font = next; }
   const skinOf = tones => css(tones[4], theme.skin.alpha), rimOf = tones => css(tones[3], theme.shine);
   const skinWidth = r => Math.max(0.7, theme.skin.wide * r);
 
@@ -296,7 +302,8 @@ export function createPainter(canvas, calm = false) {
     const growing = spin(steps);
     passed = steps; gliding = false;
 
-    const hung = place(hand);
+    const hung = place(hand), {scale, x, y} = view;
+    view.hang = {x: x + scale * hung[0], y: y + scale * hung[1], r: scale * RADII[hand.level]};
     clear();
     g.lineCap = g.lineJoin = 'round';
     if (theme.halo) shineAll(hand.level, hung);
@@ -727,7 +734,7 @@ export function createPainter(canvas, calm = false) {
   function points({x, y, points: n, age}) {
     const t = age / FLOAT;
     g.globalAlpha = 1 - smooth(2 * t - 1);
-    g.font = `800 ${16 + Math.min(16, n / 4)}px "Baloo 2", system-ui, sans-serif`; g.textAlign = 'center';
+    g.font = type(16 + Math.min(16, n / 4), font); g.textAlign = 'center';
     g.strokeStyle = '#FFF'; g.lineWidth = 4; g.fillStyle = INK[9];
     x = Math.min(Math.max(x, 25), JAR.w - 25); y -= calm ? 0 : RISE * t * (2 - t);
     g.strokeText(`+${n}`, x, y); g.fillText(`+${n}`, x, y);
@@ -775,5 +782,5 @@ export function createPainter(canvas, calm = false) {
     single(level, x, y);
   }
 
-  return {view, setTheme, fit, join, paint, show};
+  return {view, setTheme, setFont, fit, join, paint, show};
 }

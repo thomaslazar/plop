@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {layout, knownSizes} from '../src/scene.js';
 import {JAR, RADII} from '../src/body.js';
+import {PHONES} from './shape.mjs';
 
 const FACE = 46;  // the least a cat's face takes, from the top of its head to its mouth, in CSS pixels
-const PHONES = [[375, 548], [375, 629], [390, 664], [375, 647], [375, 812, 50, 34], [390, 844, 47, 34]];
 
 test('header, face, hanging slime, jar and row fit every phone', () => {
   for (const [w, h, top = 0, bottom = 0] of PHONES) {

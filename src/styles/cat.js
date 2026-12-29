@@ -1,7 +1,7 @@
 // The jar cat: it sits behind the jar with its paws on the rim and watches the slime that hangs in front of it.
 
 import {JAR} from '../body.js';
-import {HANG, fill, oval, box, glass} from '../scene.js';
+import {HANG, fill, at, oval, box, bars, glass, spots} from '../scene.js';
 
 const INKY = '#40263A', DEEP = '#17153F';  // its eyes, in light themes and in dark ones
 const SMILE = 55;  // from the top of the head to under the mouth
@@ -20,10 +20,6 @@ function ear(g, theme) {
   g.closePath(); fill(g, theme, coat, edge);
   g.beginPath(); g.moveTo(-17, 18); g.quadraticCurveTo(-10, -26, 0, -28); g.quadraticCurveTo(10, -26, 17, 18);
   g.closePath(); fill(g, theme, inner);
-}
-
-function at(g, x, y, k, turn, draw) {
-  g.save(); g.translate(x, y); g.rotate(turn); g.scale(k, k); draw(); g.restore();
 }
 
 // Paw prints on the page, but not behind the header or the row of sizes.
@@ -81,6 +77,23 @@ function face(g, theme, {s, k, m, under}, {look, mood, blink}) {
   });
 }
 
+// Behind the header: a paw as menu button, and a fish that has the next slime in its belly.
+function paw(g, theme, edge) {
+  const {main, on} = theme.ui;
+  for (const [x, y, b, turn] of [[-18, -19, 8, -0.44], [0, -28, 8.5, 0], [18, -19, 8, 0.44]]) {
+    at(g, x, y, 1, turn, () => { oval(g, 0, 0, 7.5, b); fill(g, theme, main, edge); });
+  }
+  oval(g, 0, 0, 25, 22); fill(g, theme, main, edge);
+  bars(g, on);
+}
+function fish(g, theme, edge) {
+  const {second, paper} = theme.ui;
+  g.beginPath(); g.moveTo(23.5, 0); g.lineTo(41.5, -15); g.quadraticCurveTo(35.5, 0, 41.5, 15); g.closePath();
+  fill(g, theme, second, edge);
+  oval(g, 3.5, 0, 28, 23); fill(g, theme, second, edge);
+  oval(g, 0, 0, 19); fill(g, theme, paper, edge);
+}
+
 export const cat = {
   id: 'cat',
 
@@ -112,17 +125,32 @@ export const cat = {
       for (const d of [-9, 9]) { g.moveTo(d, 6); g.lineTo(d, 16); }
       g.stroke();
     });
+    const {menu, next} = spots(place), edge = theme.outline ? theme.ui.ink : 0;
+    at(g, menu.x, menu.y + 7, 1, 0, () => paw(g, theme, edge));
+    at(g, next.x, next.y, 1, 0, () => fish(g, theme, edge));
   },
 
   crown(g, theme, w, y) {
     for (const i of [-1, 1]) at(g, w / 2 + i * (w / 2 - 58), y - 4, 1, 0.28 * i, () => ear(g, theme));
   },
 
-  changing(place) {
-    const {s, k, m, under, right} = measure(place), {y} = place;
-    return {
-      face: [m - 82 * s, under - 38 * k, 164 * s, 39 * k],
-      tail: [right - 32 * s, y - 97 * s, 62 * s, 170 * s],
-    };
+  parts(place, {look, mood, blink, sway}) {
+    const {s, k, m, under, right} = measure(place), {w, y} = place, left = right - 32 * s;
+    return [
+      {box: [m - 82 * s, under - 38 * k, 164 * s, 39 * k], key: `${look} ${mood} ${blink}`},
+      {box: [left, y - 97 * s, Math.min(62 * s, w - left), 170 * s], key: sway},
+    ];
+  },
+
+  icon(g, theme) {
+    const {fur, ui, dark} = theme;
+    for (const i of [-1, 1]) at(g, 11 * i, -7, 0.27, 0.3 * i, () => ear(g, theme));
+    oval(g, 0, 4, 18, 14); fill(g, theme, fur.coat, fur.edge);
+    for (const i of [-1, 1]) {
+      oval(g, 8 * i, 2, 2.6, 3.2); fill(g, theme, dark ? DEEP : INKY);
+      oval(g, 12 * i, 8, 2.8, 1.7); fill(g, theme, 'rgba(255,100,140,.4)');
+    }
+    g.strokeStyle = ui.ink; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(-4, 6.5); g.quadraticCurveTo(-3, 10, 0, 7); g.quadraticCurveTo(3, 10, 4, 6.5); g.stroke();
   },
 };

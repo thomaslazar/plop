@@ -1,9 +1,12 @@
 /* The page and the text of each theme, as in src/themes.js. src/ui.js sets all other colours. */
 :root{--top:#FFF1F5;--bottom:#FFCBDB;--ink:#6A2445}
+/* What a style may change: the font, the weight of small texts, the corners of a sheet and of its buttons. */
+:root{--font:"Baloo 2",system-ui,sans-serif;--bold:600;--card:36px;--thick:26px}
 [data-theme=book]{--top:#FFF3D6;--bottom:#FBDDA4;--ink:#55351F}
 [data-theme=day]{--top:#F8F5FF;--bottom:#D9D1FF;--ink:#3D3180}
 [data-theme=night]{--top:#25235C;--bottom:#10102F;--ink:#F0EDFF}
 @font-face{font-family:"Baloo 2";src:url(fonts/baloo2.woff2) format("woff2");font-weight:600 800;font-display:swap}
+@font-face{font-family:"Patrick Hand";src:url(fonts/patrickhand.woff2) format("woff2");font-display:swap}
 body{--head:54px;--wide:100%}  /* until src/ui.js sets them */
 *{box-sizing:border-box}
 html,body{margin:0;overflow:hidden;overscroll-behavior:none}
@@ -11,7 +14,7 @@ html{height:100%}  /* it shows the background of the body, stretched to its own 
 /* fixed: Safari would otherwise let the page bounce */
 body{position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background:linear-gradient(var(--top) 50%,var(--bottom) 50%) var(--bottom);color:var(--ink);font:600 16px "Baloo 2",system-ui,sans-serif;
+  background:linear-gradient(var(--top) 50%,var(--bottom) 50%) var(--bottom);color:var(--ink);font:var(--bold) 16px var(--font);
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 /* iOS 26 blurs the top edge of the page unless something opaque, fixed and as wide as the page lies there */
 #topbar{position:fixed;z-index:1;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 8px);background:var(--top);
@@ -23,16 +26,14 @@ header{position:relative;width:var(--wide);height:var(--head);margin:auto;pointe
   font-variant-numeric:tabular-nums;color:var(--main,var(--ink));-webkit-text-stroke:7px var(--paper,transparent);
   paint-order:stroke fill}
 #best{font-size:14px;line-height:16px}
-header svg{display:block;stroke:var(--ink);stroke-width:var(--outline,0);stroke-linejoin:round}
+/* The style paints the picture of the button and what is behind the next slime, see `spots` in src/scene.js. */
 #menuButton{position:absolute;top:8px;left:8px;width:58px;height:62px;padding:0;background:none;pointer-events:auto}
-#fish{position:absolute;top:10px;right:5px;width:70px}
-.main{fill:var(--main,var(--ink))}
-.second{fill:var(--second,transparent)}
-.paper{fill:var(--paper,transparent)}
-.lines{fill:none;stroke:var(--on,var(--top));stroke-width:3.4;stroke-linecap:round}
+#menuButton:active{background:radial-gradient(var(--paper) 45%,transparent 46%);opacity:.45}
+#menuButton:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+#coming{position:absolute;top:10px;right:5px;width:70px;padding-top:48px}
 #next{position:absolute;top:0;left:1.5px;width:48px;height:48px}  /* the slime in it has room for its light */
-#fish span{display:block;width:51px;font-size:14px;line-height:16px}
-button{min-height:48px;padding:0 16px;border:0;border-radius:14px;background:var(--main);color:var(--on);font:600 17px "Baloo 2",system-ui,sans-serif;touch-action:manipulation}
+#coming span{display:block;width:51px;font-size:14px;line-height:16px}
+button{min-height:48px;padding:0 16px;border:0;border-radius:14px;background:var(--main);color:var(--on);font:var(--bold) 17px var(--font);touch-action:manipulation}
 button:active{opacity:.7}
 [hidden]{display:none!important}
 h2,p{margin:0}
@@ -42,15 +43,15 @@ dialog{width:min(307px,90vw);max-width:none;max-height:none;padding:52px 0 0;bor
 dialog::backdrop{background:var(--shade,#1A102880)}
 /* only the one on top shows */
 dialog:has(~dialog[open]),dialog:has(~dialog[open])::backdrop{visibility:hidden}
-.crown{position:absolute;top:0;left:0;width:100%;height:84px}
-dialog form{position:relative;display:flex;flex-direction:column;gap:14px;padding:24px 24px 26px;border-radius:36px;
+.crown{position:absolute;top:0;left:0;width:100%;height:104px;pointer-events:none}
+dialog form{position:relative;display:flex;flex-direction:column;gap:14px;padding:24px 24px 26px;border-radius:var(--card);
   max-height:calc(100vh - 80px);overflow:auto;touch-action:pan-y;background:var(--paper);
   box-shadow:0 0 0 calc(var(--outline)*1px) var(--ink),0 6px 16px #1A102833}
 h2{font-size:26px;line-height:32px;font-weight:800}
 dialog p{line-height:20px;text-wrap:balance}
 /* Thick buttons, which go down when pressed. */
 dialog button{--edge:var(--deep);--up:5px;--line:calc(var(--outline)*1px);position:relative;min-height:52px;flex:none;
-  margin-bottom:5px;padding:2px 10px 0;border-radius:26px;font-size:19px;line-height:22px;font-weight:800;
+  margin-bottom:5px;padding:2px 10px 0;border-radius:var(--thick);font-size:19px;line-height:22px;font-weight:800;
   box-shadow:0 0 0 var(--line) var(--ink),0 var(--up) 0 var(--edge),0 var(--up) 0 var(--line) var(--ink)}
 dialog button::before{content:"";position:absolute;inset:4px 16px auto;height:5px;border-radius:3px;background:#FFF;
   opacity:.35}
@@ -60,10 +61,10 @@ dialog button::before{content:"";position:absolute;inset:4px 16px auto;height:5p
 dialog button:active{--up:1px;opacity:1;transform:translateY(4px)}
 .pair{display:flex;gap:12px}
 .pair button{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
-dialog .quiet{--edge:var(--rim);min-height:46px;border-radius:23px;background:var(--soft);color:var(--ink);font-size:18px}
+dialog .quiet{--edge:var(--rim);min-height:46px;background:var(--soft);color:var(--ink);font-size:18px}
 #wiped{margin-top:22px}  /* clear of the button that opened the sheet, or a double tap would clear the log */
-dialog .address{font-size:13px;line-height:14px;font-weight:600}
-dialog .plain{min-height:44px;margin:-8px 0 -10px;background:none;box-shadow:none;color:var(--ink);font-size:16px;font-weight:600}
+dialog .address{font-size:13px;line-height:14px;font-weight:var(--bold)}
+dialog .plain{min-height:44px;margin:-8px 0 -10px;background:none;box-shadow:none;color:var(--ink);font-size:16px;font-weight:var(--bold)}
 .plain::before{display:none}
 dialog :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 /* A switch: the real one lies unseen over a track with a slime for off and one for on. */
@@ -78,19 +79,27 @@ dialog :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 :checked+.track canvas{transform:translateX(20px)}
 :checked+.track canvas+canvas{opacity:1}
 :focus-visible+.track{outline:3px solid var(--ink);outline-offset:4px}
-#themeTitle{margin-bottom:-6px;padding-left:2px;font-size:18px;font-weight:800;text-align:left}
+#styleTitle,#themeTitle{margin-bottom:-6px;padding-left:2px;font-size:18px;font-weight:800;text-align:left}
+/* room for six styles */
+#styles{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;margin:0 -2px}
+#styles label{position:relative;width:100%;height:36px;text-align:center}
 #themes{display:flex;justify-content:space-between;padding:0 5px}
 #themes label{position:relative;height:50px}
-#themes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
-#themes canvas{width:50px;height:50px;border-radius:50%}
+#styles input,#themes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+#styles input{inset:-4px 0;height:44px}
+#themes canvas,#styles canvas{width:50px;height:50px;border-radius:50%}
+#styles canvas{width:36px;height:36px}
 #themes :checked+canvas{box-shadow:0 0 0 1px var(--paper),0 0 0 5px var(--main)}
-#themes :focus-visible+canvas{outline:3px solid var(--ink);outline-offset:7px}
+#styles :checked+canvas{box-shadow:0 0 0 1px var(--paper),0 0 0 4px var(--main)}
+#styles :focus-visible+canvas,#themes :focus-visible+canvas{outline:3px solid var(--ink);outline-offset:6px}
+@media (max-height:640px){#menu form{gap:10px;padding:18px 24px 18px}}
 #logText{margin-top:-10px;font-size:15px}
 #logCount{font-size:15px;font-weight:800}
 #build{font-size:14px}
 #prize{position:relative;height:100px;flex:none}
 #biggest{position:absolute;top:-13px;left:calc(50% - 63px);width:126px;height:126px;transform:rotate(-3deg) scale(1.07,.94)}
 #prize svg{position:absolute;top:0;left:calc(50% - 100px);width:200px;height:100px}
+#prize .main{fill:var(--main)}
 .stars{display:none;fill:var(--accent);stroke:var(--accent);stroke-width:3;stroke-linejoin:round}
 .new .stars{display:block}
 dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--main)}
@@ -104,3 +113,14 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 @media (orientation:landscape) and (max-height:500px){
   #turn{position:fixed;inset:0;display:grid;place-items:center;background:var(--top);font-size:19px}
 }
+/* The sticker diary. Patrick Hand has one weight: only titles and buttons are made bold, small texts stay as they are. */
+[data-style=diary]{--font:"Patrick Hand",system-ui,sans-serif;--bold:400;--card:10px;--thick:12px}
+[data-style=diary] body{background:var(--top)}
+[data-style=diary] #sign{transform:translateY(11px) rotate(-.035rad)}
+[data-style=diary] #score{font-weight:400;font-size:calc(var(--head)*.68);-webkit-text-stroke:0}
+[data-style=diary][data-theme=night] #score{color:var(--accent)}
+[data-style=diary] #score span{display:inline-block;width:.49em}
+[data-style=diary] #best{font-size:17px}
+[data-style=diary] #coming{transform:translateY(9px) rotate(.06rad);transform-origin:25.5px 41px}
+[data-style=diary] #coming span{color:#55304A;font-size:17px}
+[data-style=diary] .crown{z-index:1}

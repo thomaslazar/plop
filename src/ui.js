@@ -4,7 +4,7 @@ import {JAR, RADII, STEP, setSticky, startX, step, contacts} from './body.js';
 import {roll, createGame, current, upcoming, drop, tick, danger, saveGame, loadGame} from './core.js';
 import {createPainter, FLOAT} from './draw.js';
 import {layout, knownSizes, createScene} from './scene.js';
-import {cat} from './styles/cat.js';
+import {STYLES, styleOf} from './styles/index.js';
 import {themeOf} from './themes.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
@@ -17,6 +17,7 @@ const BUILD = 'dev';      // the deployment puts its date and time here
 const FULL = 40;          // slimes in a filled jar
 const EVERY = 12;         // steps between two slimes while filling
 const GLAD = 1200;        // ms for which the cat is happy after a big plop
+const ICON = 36;          // width of the pictures of the styles in the menu, as in style.css
 const PAUSE = 800;        // ms from the loss to its sheet, or the next quick tap would hit “New game” unseen
 
 const $ = id => document.getElementById(id);
@@ -69,7 +70,7 @@ function savePlays() {
 function recordRound() {
   if (!plays.on || filled || game.over) return;
   startRound(plays, game, {at: new Date().toISOString(), build: BUILD,
-    theme: document.documentElement.dataset.theme, style: cat.id});
+    theme: document.documentElement.dataset.theme, style: document.documentElement.dataset.style});
   Object.assign(logged, startCount(performance.now()));
 }
 function showLog() {
@@ -184,7 +185,6 @@ function splash({x, y, level}) {
 /* ---------- drawing ---------- */
 const painter = createPainter(canvas, calm), {view} = painter, preview = createPainter($('next'));
 const scene = createScene($('scene'), calm);
-scene.setStyle(cat);
 // The slimes on the sheets: two on each switch, for off and on, and the biggest one of the round.
 const knobs = [...document.querySelectorAll('.track canvas')].map(c => createPainter(c)), prize = createPainter($('biggest'));
 function showSlimes() {
@@ -204,7 +204,26 @@ function setTheme(id) {
   style.setProperty('--shade', theme.dark ? '#08081E9E' : `${theme.ui.ink}80`);  // over the page behind a sheet
   style.colorScheme = theme.dark ? 'dark' : 'light';
   $('themes').querySelector(`[value=${theme.id}]`).checked = true;
+  // The styles to choose from, in these colours.
+  for (const input of $('styles').querySelectorAll('input')) {
+    const icon = input.nextElementSibling, g = icon.getContext('2d');
+    icon.width = icon.height = Math.round(ICON * devicePixelRatio);
+    icon.style.background = theme.page[1];
+    g.translate(icon.width / 2, icon.width / 2); g.scale(icon.width / 50, icon.width / 50);
+    g.lineCap = g.lineJoin = 'round';
+    styleOf(input.value).icon(g, theme);
+  }
   showSlimes(); dress();
+}
+// Scenery, header, sheets and font.
+function setStyle(id) {
+  const style = styleOf(id);
+  scene.setStyle(style);
+  painter.setFont(style.font);
+  document.documentElement.dataset.style = style.id;  // the page, see style.css
+  $('styles').querySelector(`[value=${style.id}]`).checked = true;
+  if (game) showScore();
+  dress();
 }
 let wide = 0;       // the last width of the canvas
 let stale = true;   // whether the picture has to be painted although no slime moves
@@ -216,7 +235,7 @@ function fit() {
   const {paddingTop, paddingBottom} = getComputedStyle(document.body);  // what the phone covers
   const place = layout(w, h, {top: parseFloat(paddingTop), bottom: parseFloat(paddingBottom)});
   document.body.style.setProperty('--head', `${place.head}px`);
-  document.body.style.setProperty('--wide', `${Math.min(w, Math.max(375, place.scale * JAR.w + 44))}px`);
+  document.body.style.setProperty('--wide', `${place.wide}px`);
   painter.fit(w, h, devicePixelRatio, place);
   scene.fit(place, devicePixelRatio);
   paint(0); paintScene(performance.now());  // a resized canvas is empty
@@ -230,7 +249,8 @@ function paint(steps) {
 
 function paintScene(now) {
   const mood = now < glad ? 'plop' : danger(game).share > 0 ? 'worried' : 'happy';
-  scene.paint({x: startX(hand.level, hand.x), mood, known, moving: !resting() && game.world.quiet < 2}, now);
+  scene.paint({x: startX(hand.level, hand.x), mood, known, moving: !resting() && game.world.quiet < 2,
+    hang: view.hang}, now);
 }
 
 function showHand() {
@@ -246,7 +266,10 @@ function showScore() {
     best = game.score; record = true;
     keep('plop-best', best);
   } else if (game.score < best) record = false;
-  $('score').textContent = game.score;
+  // One element per digit, as not every font has digits of one width; style.css gives them one.
+  $('score').setAttribute('aria-label', game.score);
+  const digits = [...String(game.score)].map(d => Object.assign(document.createElement('span'), {textContent: d}));
+  $('score').replaceChildren(...styleOf(document.documentElement.dataset.style).font ? digits : [game.score]);
   $('best').textContent = t('best', {n: best});
 }
 
@@ -280,6 +303,13 @@ $('menuButton').addEventListener('click', () => {
   open($('menu'));
 });
 $('moreButton').addEventListener('click', () => { showLog(); cover($('more')); });
+$('styles').addEventListener('change', e => {
+  setStyle(e.target.value);
+  store.set('plop-style', e.target.value);
+  logSwitch(plays, 'style', e.target.value);
+  stale = true;
+  save();
+});
 $('themes').addEventListener('change', e => {
   setTheme(e.target.value);
   store.set('plop-theme', e.target.value);
@@ -400,7 +430,14 @@ $('fill').addEventListener('click', () => {
   begin(createGame(Date.now(), sticky));
   filled = true; wait = 0;
 });
+for (const {id} of STYLES) {
+  const label = document.createElement('label');
+  label.innerHTML = `<input type="radio" name="style" value="${id}"><canvas></canvas>`;
+  label.firstChild.setAttribute('aria-label', t(id));
+  $('styles').append(label);
+}
 setTheme(store.get('plop-theme'));
+setStyle(store.get('plop-style'));
 for (const input of $('themes').querySelectorAll('input')) {  // each choice is a slime in its theme
   const {setTheme, show} = createPainter(input.nextElementSibling);
   const theme = themeOf(input.value);
@@ -416,6 +453,7 @@ if (run) {
 const sizer = new ResizeObserver(fit);
 sizer.observe(canvas);
 sizer.observe(document.body);  // its padding is what the phone covers, which may change alone
-document.fonts.load('800 20px "Baloo 2"').then(fit).catch(() => {});  // texts on a canvas do not change by themselves
+// Texts on a canvas do not change by themselves. Both, so that a switch of style finds its font ready.
+for (const font of ['800 20px "Baloo 2"', '20px "Patrick Hand"']) document.fonts.load(font).then(fit).catch(() => {});
 navigator.serviceWorker?.register('sw.js').catch(() => {});  // offline play
 requestAnimationFrame(frame);
