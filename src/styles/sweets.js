@@ -35,7 +35,9 @@ function wallpaper(g, theme, {w, top}, floor) {
   for (let x = from + 1.5 * STRIPE, i = 0; x < w; x += 2 * STRIPE, i++) {
     for (let y = top + (i % 2 ? 130 : 175); y < floor - 20; y += 90) {
       g.moveTo(x + 4.5, y); g.ellipse(x, y, 4.5, 4.5, 0, 0, 2 * Math.PI);
-      for (const d of [-1, 1]) { g.moveTo(x + 4 * d, y); g.lineTo(x + 8.5 * d, y - 3.5); g.lineTo(x + 8.5 * d, y + 3.5); }
+      for (const d of [-1, 1]) {
+        g.moveTo(x + 4 * d, y); g.lineTo(x + 8.5 * d, y - 3.5); g.lineTo(x + 8.5 * d, y + 3.5);
+      }
     }
   }
   g.globalAlpha = 0.3; fill(g, theme, theme.rim); g.globalAlpha = 1;

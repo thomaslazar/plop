@@ -8,6 +8,7 @@ import {HANG, fill, line, at, oval, box, bars, heart, smile, glass, spots, trail
 const STRIP = 8;      // of the solid colour at the top edge, see #topbar in style.css
 const BROWN = '#6A3B1E';  // the face of sun and moon
 const PUFFS = [[-34, 3, 19], [-14, -10, 24], [14, -8, 22], [35, 3, 18], [0, 8, 22]];
+const WIDE = [...PUFFS, [-30, -7, 20], [30, -7, 20]];  // with room for six digits
 const FLOAT = 50;     // from the slime up to the top of a balloon of full size
 const AIR = 8;        // between that and the header, where there is room
 const SMALL = 0.5;    // the smallest balloon
@@ -15,9 +16,11 @@ const SMALL = 0.5;    // the smallest balloon
 const pale = ({dark, fur}) => dark ? fur.coat : '#FFF';
 
 // k times as big, 53 wide to each side of the middle, 34 up and 30 down.
-function cloud(g, x, y, k, colour) {
+function cloud(g, x, y, k, colour, puffs = PUFFS) {
   g.beginPath();
-  for (const [a, b, r] of PUFFS) { g.moveTo(x + (a + r) * k, y + b * k); g.arc(x + a * k, y + b * k, r * k, 0, 2 * Math.PI); }
+  for (const [a, b, r] of puffs) {
+    g.moveTo(x + (a + r) * k, y + b * k); g.arc(x + a * k, y + b * k, r * k, 0, 2 * Math.PI);
+  }
   g.fillStyle = colour; g.fill();
 }
 
@@ -52,7 +55,9 @@ function sun(g, theme, {k}, state) {
   oval(g, 0, 0, (dark ? 20 : 16.5) * k); fill(g, theme, ui.accent, line(theme));
   if (dark) {
     g.globalAlpha = 0.14;
-    for (const [a, b, r] of [[-10, -11, 3.5], [8, -13, 2.4], [13, 10, 3], [-5, 14, 2.5]]) { oval(g, a * k, b * k, r * k); fill(g, theme, BROWN); }
+    for (const [a, b, r] of [[-10, -11, 3.5], [8, -13, 2.4], [13, 10, 3], [-5, 14, 2.5]]) {
+      oval(g, a * k, b * k, r * k); fill(g, theme, BROWN);
+    }
     g.globalAlpha = 1;
   }
   at(g, 0, -2 * k, 0.72 * k, 0, () => smile(g, BROWN, 1, state));
@@ -90,7 +95,7 @@ export const clouds = {
     at(g, sunny.x, sunny.y, 1, 0, () => sun(g, theme, sunny, state));
 
     const big = 0.02 * head + 0.07;
-    cloud(g, score.x, top + STRIP + 34 * big + 1, big, white);
+    cloud(g, score.x, top + STRIP + 34 * big + 1, big, white, WIDE);
     at(g, menu.x, menu.y, 1, 0, () => { oval(g, 0, 0, 22); fill(g, theme, ui.main, line(theme)); bars(g, ui.on); });
     at(g, next.x, next.y + 3, 1, 0, () => bubble(g, theme));
 
