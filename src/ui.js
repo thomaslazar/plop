@@ -97,7 +97,7 @@ let record = false;    // whether this round has beaten the best score
 let filled = false;    // a jar filled for a speed check: no merges, no score, nothing saved
 let best = storedBest();
 let droplets = [], floats = [], wait = 0, ending;
-let known;             // how many sizes have been made on this phone
+let known = 5;         // how many sizes have been made on this phone
 let glad = 0;          // until when the cat is happy
 let sticky = store.get('plop-sticky') !== 'off';
 const hand = {x: JAR.w / 2};
@@ -110,9 +110,15 @@ function begin(next, beaten = false) {
   setSticky(game.world, sticky);
   droplets = []; floats = []; filled = false; glad = 0;
   clearTimeout(ending);
-  known = knownSizes(store.get('plop-sizes'), game.world.bodies);
+  learn(game.world.bodies);
   letGo(); restart(); showHand(); showScore();
   if (game.over) end();
+}
+// Never less than before, also if storage is blocked or another tab has got further.
+function learn(slimes) {
+  const stored = store.get('plop-sizes');
+  known = Math.max(known, knownSizes(stored, slimes));
+  if (known > knownSizes(stored, [])) store.set('plop-sizes', known);
 }
 function newRound() {
   logSpeed(plays, logged);
@@ -143,7 +149,7 @@ function advance() {
     for (const e of events) {
       if (e.type === 'merge') {
         painter.join(e.id, e.gone);
-        if (e.level >= known) store.set('plop-sizes', known = e.level + 1);
+        if (e.level >= known) learn([e]);
       }
       if (e.type === 'plop' && !game.over) {  // the jar freezes with the loss
         splash(e);
@@ -379,7 +385,9 @@ if (run) {
   begin(run.game, run.record);
   if (!resumes(plays, game)) recordRound();
 } else newRound();
-new ResizeObserver(fit).observe(canvas);
+const sizer = new ResizeObserver(fit);
+sizer.observe(canvas);
+sizer.observe(document.body);  // its padding is what the phone covers, which may change alone
 document.fonts.load('800 20px "Baloo 2"').then(fit).catch(() => {});  // texts on a canvas do not change by themselves
 navigator.serviceWorker?.register('sw.js').catch(() => {});  // offline play
 requestAnimationFrame(frame);

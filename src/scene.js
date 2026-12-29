@@ -29,10 +29,10 @@ export function layout(w, h, {top, bottom}) {
     row: row ? {y: h - bottom - under + EDGE, h: under - EDGE - 2} : null};
 }
 
-// How many sizes the player has made: the stored number, or else what drops and what is in the jar.
+// How many sizes the player has made: those that drop, the stored number if it makes sense, or the biggest in the jar.
 export function knownSizes(stored, bodies) {
   const n = Number(stored);
-  return Number.isInteger(n) && n >= 5 && n <= RADII.length ? n : Math.max(5, ...bodies.map(b => b.level + 1));
+  return Math.max(5, Number.isInteger(n) && n <= RADII.length ? n : 0, ...bodies.map(b => b.level + 1));
 }
 
 /* ---------- drawing helpers ---------- */

@@ -24,10 +24,11 @@ test('header, face, hanging slime, jar and row fit every phone', () => {
   }
 });
 
-test('a broken number of known sizes gives those that drop, or the biggest in the jar', () => {
+test('known sizes are never fewer than those that drop, those stored and the biggest in the jar', () => {
   for (const stored of [null, '', '4', '11', '7.5', 'x']) {
     assert.equal(knownSizes(stored, []), 5);
     assert.equal(knownSizes(stored, [{level: 1}, {level: 7}]), 8);
   }
   assert.equal(knownSizes('9', [{level: 2}]), 9);
+  assert.equal(knownSizes('6', [{level: 7}]), 8);
 });
