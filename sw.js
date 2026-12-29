@@ -1,6 +1,6 @@
 // Offline play, latest version when online. Only `install` fills the cache, so that it always holds one whole version.
 // The deployment puts the commit into the name of the cache and of src/ and style.css: such a file never changes and
-// comes from the cache at once. All others come from the server, past the browser's own cache, and from the cache when
+// comes from the cache at once, as do the fonts. All others come from the server, past the browser's own cache, and from the cache when
 // offline or when no answer arrives within 3 s.
 const CACHE = 'plop-dev';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lang/en.json',
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith((async () => {
     const kept = await caches.match(url.origin + url.pathname, {cacheName: CACHE});  // whatever the query string
-    if (kept && /-[0-9a-f]{40}[/.]/.test(url.pathname)) return kept;
+    if (kept && /-[0-9a-f]{40}[/.]|\/fonts\//.test(url.pathname)) return kept;
     const stop = new AbortController(), timer = kept && setTimeout(() => stop.abort(), 3000);
     // By URL, as requests for a page take no options.
     try { return await fetch(e.request.url, {cache: 'no-cache', signal: stop.signal}); }

@@ -201,26 +201,10 @@ and C; ignore them. Four themes:
 
 ### Screen
 
-Replaced by `2026-12-29-plop-styles-themes-design.md`.
-
-```
-+---------------------------+
-| 1240          next (o)  = |   score, best below it, next slime, menu
-| best 3310                 |
-|            (  )           |   current slime, drag to aim
-|  |          :          |  |
-|  |- - - - - : - - - - -|  |   the line
-|  |                     |  |
-|  |     o  O            |  |
-|  |  (   )o( )O         |  |
-|  |  (    )(    )       |  |
-|  \_____________________/  |
-+---------------------------+
-```
+See `2026-12-29-plop-styles-themes-design.md` for the screen and the menu. What still holds from here:
 
 - Portrait only. A phone held sideways sees a "turn your phone" note, as in Kiln.
 - The jar has the same inner size and proportions on every phone and is scaled to fit, so scores compare.
-- The menu holds: keep playing, new game (asks first), sticky slimes (on/off), theme, sound (on/off and a volume slider), language, play log, info.
 
 ## Sound
 
@@ -233,8 +217,8 @@ sample **(call)**. The phone's silent switch is respected. Take the iPhone handl
 ## Saving
 
 The round is saved after each drop and when the page is hidden, and continues on the next visit. Keys:
-`plop-run`, `plop-best`, `plop-sticky`, `plop-theme`, `plop-lang`, `plop-sound`, `plop-volume`,
-`plop-plays`. A broken or outdated save starts a new round
+`plop-run`, `plop-best`, `plop-sticky`, `plop-theme`, `plop-style`, `plop-sizes`, `plop-lang`, `plop-sound`,
+`plop-volume`, `plop-plays`. A broken or outdated save starts a new round
 and never touches the best score.
 
 ## Play log
@@ -273,7 +257,7 @@ The German text must read as if the game had been written in German. Wooden, lit
 
 - `src/body.js`: soft bodies, contacts. Pure. `src/merge.js`: merging, used through `body.js`.
 - `src/core.js`: rules: drops, merges, score, line, saves. Pure, uses `body.js`.
-- `src/themes.js`: the four themes: colours and drawing of slimes and jar.
+- `src/themes.js`: the four themes as data. `src/scene.js`, `src/styles/`: layout and scenery.
 - `src/audio.js`: sounds.
 - `src/plays.js`: the play log. Pure.
 - `src/ui.js`: canvas, input, sheets, menu, saving, language.

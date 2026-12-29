@@ -44,7 +44,7 @@ const storedBest = () => Math.max(0, Math.floor(store.get('plop-best')) || 0);
 function saved() {
   try {
     const data = JSON.parse(store.get('plop-run')), game = loadGame(data);
-    return game && {game, record: data.record === true, biggest: RADII[data.biggest] ? data.biggest : 0};
+    return game && {game, record: data.record === true, biggest: Number.isInteger(data.biggest) && RADII[data.biggest] ? data.biggest : 0};
   } catch { return null; }  // broken JSON
 }
 function saveRun() {
