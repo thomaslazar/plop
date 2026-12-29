@@ -116,6 +116,8 @@ Read before changing behaviour:
   - A sheet is a see-through `<dialog>` with a `.crown` canvas (the ornament of the style, `crown` in `src/styles/`) and a
     `form`, the card. `open` closes all others; `cover` lays `#more` and `#wipe` over the sheet they came from, which stays
     open but unseen, so closing goes back to it. Switches and themes are real inputs, unseen over canvases with slimes.
+  - Focus rings show only while `data-keys` is on the root: a key sets it, a touch removes it. iOS Safari counts the focus
+    that `showModal` sets as `:focus-visible`, also after a touch.
   - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
     biggest slime; written after each drop, when the page is hidden, and at the end, or a reload would undo a loss),
     `plop-best`, `plop-sticky` (`on`, `off`),

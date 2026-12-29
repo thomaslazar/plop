@@ -393,6 +393,10 @@ for (const [name, type] of Object.entries(TOUCHES)) canvas.addEventListener(name
 });
 const letGo = () => { stale = true; aim(hand, {type: 'cancel', id: hand.finger}); };
 
+// Focus rings only once a key was used, until the next touch, see style.css.
+addEventListener('keydown', () => { document.documentElement.dataset.keys = ''; }, true);
+addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys; }, true);
+
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());
 // No magnifying glass on holding or double-tapping the jar.
