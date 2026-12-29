@@ -113,7 +113,8 @@ const CROWN = 52;      // px over a sheet for what it wears, as in style.css
 //   paint(g, theme, place, state): everything between the page and the row of sizes: the scenery, the jar (`glass`) and
 //     what lies behind the header (`spots`).
 //   parts(place, state): what changes, as a list of {box: [x, y, w, h], key}. A box is painted again when its key has
-//     changed. It holds all that changes with the key, and stays where it is until the next `fit`.
+//     changed. It holds all that changes with the key, stays where it is until the next `fit`, and ends above the row of
+//     sizes (`place.row.y`), which is not painted again with it.
 //   crown(g, theme, w, y): what a sheet w wide wears, with its top edge at y.
 //   icon(g, theme): its picture in the menu, round the origin on a disc with a radius of 25.
 // `place` is what `layout` gives. The state is {look, mood, blink, sway, hang}: look and sway from -1 to 1, for eyes and

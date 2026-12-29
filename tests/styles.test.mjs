@@ -13,9 +13,14 @@ test('an unknown style is the jar cat', () => {
   for (const style of STYLES) assert.equal(styleOf(style.id), style);
 });
 
-// Fails for numbers no canvas takes, which would leave out a shape without a word or throw in the browser.
+// Fails for methods a canvas does not have, and for numbers it does not take, which would leave out a shape without a
+// word or throw in the browser. A method that a style is the first to use is added here.
+const METHODS = new Set(['save', 'restore', 'translate', 'rotate', 'scale', 'beginPath', 'closePath', 'moveTo', 'lineTo',
+  'quadraticCurveTo', 'bezierCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'clip', 'fill', 'stroke', 'fillRect',
+  'strokeRect', 'setLineDash', 'createLinearGradient']);
 const canvas = () => new Proxy({}, {
   get: (o, name) => o[name] ?? ((...args) => {
+    assert.ok(METHODS.has(name), `a canvas has no ${name}`);
     for (const v of args.flat()) assert.ok(typeof v !== 'number' || Number.isFinite(v), `${name}(${args})`);
     if (name === 'ellipse') assert.ok(args[2] >= 0 && args[3] >= 0, `${name}(${args})`);
     return {addColorStop() {}};
@@ -39,6 +44,7 @@ test('every style paints on every phone in every theme, and what changes lies on
           for (const [x, y, wide, high] of boxes(state)) {
             assert.ok(x >= 0 && y >= 0 && wide > 0 && high > 0 && x + wide <= w && y + high <= h,
               `${style.id} at ${w} x ${h}: ${[x, y, wide, high]}`);
+            assert.ok(!place.row || y + high <= place.row.y, `${style.id} at ${w} x ${h}: over the row of sizes`);
           }
         }
       }
