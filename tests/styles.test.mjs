@@ -34,7 +34,7 @@ test('every style paints on every phone in every theme, and what changes lies on
     assert.ok(texts[style.id], `${style.id} has no name`);
     for (const id of Object.keys(THEMES)) {
       const theme = themeOf(id);
-      style.crown(canvas(), theme, 307, 52);
+      style.crown(canvas(), theme, 307, 52, 104);
       style.icon(canvas(), theme);
       for (const [w, h, top = 0, bottom = 0] of PHONES) {
         const place = layout(w, h, {top, bottom}), boxes = s => style.parts(place, s).map(p => p.box);

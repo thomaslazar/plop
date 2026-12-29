@@ -100,6 +100,24 @@ export function heart(g, r) {
   g.bezierCurveTo(0.8 * r, -1.35 * r, 1.9 * r, -0.3 * r, 0, r);
   g.closePath();
 }
+// A face k times as big for things that are not slimes, round the origin, in the mood of the state.
+export function smile(g, colour, k, {mood, blink}) {
+  g.fillStyle = 'rgba(255,90,130,.42)';
+  g.beginPath();
+  for (const i of [-1, 1]) { g.moveTo(19.5 * i * k, 6 * k); g.ellipse(15 * i * k, 6 * k, 4.5 * k, 3 * k, 0, 0, TAU); }
+  g.fill();
+  g.fillStyle = g.strokeStyle = colour; g.lineWidth = 2 * k;
+  for (const i of [-1, 1]) {
+    if (mood === 'plop' || blink) {
+      g.beginPath();
+      if (mood === 'plop') g.arc(8.5 * i * k, 2 * k, 3.4 * k, 1.1 * Math.PI, 1.9 * Math.PI);
+      else g.arc(8.5 * i * k, -1.5 * k, 3.4 * k, 0.1 * Math.PI, 0.9 * Math.PI);
+      g.stroke();
+    } else { oval(g, 8.5 * i * k, 0, 2.6 * k, 3.2 * k); g.fill(); }
+  }
+  if (mood === 'worried') { oval(g, 0, 7 * k, 2.2 * k, 2.6 * k); g.fill(); return; }
+  g.beginPath(); g.arc(0, 3 * k, 4 * k, 0.3, Math.PI - 0.3); g.stroke();
+}
 export function glass(g, theme, {scale, x, y}, rim = theme.rim) {
   g.save();
   g.translate(x, y); g.scale(scale, scale);
@@ -123,7 +141,7 @@ const CROWN = 52;      // px over a sheet for what it wears, as in style.css
 //   parts(place, state): what changes, as a list of {box: [x, y, w, h], key}. A box is painted again when its key has
 //     changed. It holds all that changes with the key, stays where it is until the next `fit`, and ends above the row of
 //     sizes (`place.row.y`), which is not painted again with it.
-//   crown(g, theme, w, y): what a sheet w wide wears, with its top edge at y.
+//   crown(g, theme, w, y, h): what a sheet wears, on a canvas w wide and h high, with the top edge of the sheet at y.
 //   icon(g, theme): its picture in the menu, round the origin on a disc with a radius of 25.
 // `place` is what `layout` gives. The state is {look, mood, blink, sway, hang}: look and sway from -1 to 1, for eyes and
 // for what swings, and the slime that hangs as {x, y, r} in page pixels, or null while none does.
@@ -180,7 +198,7 @@ export function createScene(canvas, calm = false) {
     sheet.width = Math.round(w * dots); sheet.height = Math.round(h * dots);
     c.scale(dots, dots);
     c.lineCap = c.lineJoin = 'round';
-    style.crown(c, theme, w, CROWN);
+    style.crown(c, theme, w, CROWN, h);
   }
 
   function page() {

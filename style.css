@@ -133,3 +133,10 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 [data-style=sweets] #coming{padding-top:50px}
 [data-style=sweets] #score{font-size:calc(var(--head)*.53);-webkit-text-stroke:0}
 [data-style=sweets] .crown{z-index:1}
+/* The clouds: the puffs of a sheet stand out by 16px on three sides, and there is no shadow, which would lie on them. */
+[data-style=clouds] #sign{transform:translateY(calc(var(--head)*.37 - 7px))}
+[data-style=clouds] #score{font-size:calc(var(--head)*.53);-webkit-text-stroke:0}
+[data-style=clouds][data-theme=night] #score{color:var(--ink)}
+[data-style=clouds] #coming{transform:translateY(3px);padding-top:52px}
+[data-style=clouds] .crown{left:-16px;width:calc(100% + 32px);height:calc(100% + 16px)}
+[data-style=clouds] dialog form{box-shadow:none}
