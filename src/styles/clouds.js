@@ -15,7 +15,7 @@ const SMALL = 0.5;    // the smallest balloon
 const pale = ({dark, fur}) => dark ? fur.coat : '#FFF';
 
 // k times as big, 53 wide to each side of the middle, 34 up and 30 down.
-function cloud(g, x, y, k, colour, puffs = PUFFS) {
+export function cloud(g, x, y, k, colour, puffs = PUFFS) {
   g.beginPath();
   for (const [a, b, r] of puffs) {
     g.moveTo(x + (a + r) * k, y + b * k); g.arc(x + a * k, y + b * k, r * k, 0, 2 * Math.PI);

@@ -146,7 +146,14 @@ dialog #endScore{font-size:58px;line-height:50px;font-weight:800;color:var(--mai
 [data-style=goo] #score{font-size:calc(var(--head)*.53);color:var(--on);-webkit-text-stroke:0}
 [data-style=goo] :is(#best,#coming){color:var(--on)}
 [data-style=goo] #menuButton{color:var(--on)}
-[data-style=goo] #menuButton::after{content:attr(aria-label);position:absolute;top:46px;left:0;right:0;font-size:14px;
+:is([data-style=goo],[data-style=window]) #menuButton::after{content:attr(aria-label);position:absolute;top:46px;left:0;right:0;font-size:14px;
   line-height:16px;pointer-events:none}
 [data-style=goo] #coming{transform:translate(12.5px,2px);padding-top:42px}
 [data-style=goo] .crown{z-index:1}
+/* The cosy window: the menu button and the next slime in two equal frames, each with its name under it. */
+[data-style=window] #sign{transform:translateY(calc(var(--head)*.045 + 8px))}
+[data-style=window] #score{font-size:calc(var(--head)*.53);line-height:calc(var(--head)*.46);-webkit-text-stroke:0}
+[data-style=window][data-theme=night] #score{color:var(--accent)}
+[data-style=window] #menuButton{color:var(--ink)}
+[data-style=window] #coming{transform:translate(12.5px,-2px);padding-top:46px}
+[data-style=window] .crown{z-index:1}

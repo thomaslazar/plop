@@ -6,8 +6,9 @@ import {clouds} from './clouds.js';
 import {diary} from './diary.js';
 import {goo} from './goo.js';
 import {sweets} from './sweets.js';
+import {cosy} from './window.js';
 
-export const STYLES = [sweets, clouds, goo, cat, diary];
+export const STYLES = [sweets, clouds, goo, cat, diary, cosy];
 
 // The style of that name, the jar cat for anything unknown.
 export const styleOf = id => STYLES.find(s => s.id === id) ?? cat;

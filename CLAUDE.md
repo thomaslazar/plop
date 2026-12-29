@@ -115,6 +115,8 @@ Read before changing behaviour:
   - `cat.js`: the jar cat. Its mouth stays above `HANG`, the room for the biggest slime that drops.
   - `diary.js`: the sticker diary. Its page has the one colour of the strip at the top edge. The digits of Patrick Hand
     differ in width, so with a `font` each digit of the score is an element of its own.
+  - `window.js`: the cosy window (`cosy`, as `window` is taken). The hills and the house come only on pages with room for
+    them. Plant and mug stand under the round corners of the jar and end above the row of sizes. “Menu” as in the goo.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
