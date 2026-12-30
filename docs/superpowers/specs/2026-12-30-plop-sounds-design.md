@@ -1,6 +1,6 @@
 # Plop: sound effects
 
-Status: waiting for the owner's approval. Written 2026-12-30.
+Status: approved by the owner. Written 2026-12-30.
 Replaces the section “Sound” of `2026-12-25-plop-design.md`. **(call)** marks decisions the owner did not make.
 
 ## Why
@@ -26,7 +26,7 @@ As the owner heard and picked them on the listening page. Its numbers are the re
 |---|---|
 | Letting go | **Tiny pop**, very quiet |
 | Landing | **Dull pop**, louder, deeper and less dull the harder the slime lands |
-| Merging | **Double pop**: one pop and a higher, quieter one right after it. Deeper with every size; from size 8 on with a longer, deeper pop underneath |
+| Merging | **Double pop**: one pop and a higher, quieter one right after it. Deeper with every size; from size 7 on with a longer, deeper pop underneath |
 | Big plop | **Popping spree**: one huge pop, then a shower of small ones that climbs in pitch and thins out |
 | Over the line | **Two small pops**, quiet, repeated every 0.65 s |
 | Round lost | **Pops running out**: slower and deeper until they stop |
