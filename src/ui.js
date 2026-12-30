@@ -144,7 +144,6 @@ function release(x) {
   if (plays.on && !filled) logDrop(plays, game, x);
   const slime = drop(game, x);
   if (!slime) return;
-  if (!filled) sound('drop');
   biggest = Math.max(biggest, slime.level);
   showHand();
   saveRun();

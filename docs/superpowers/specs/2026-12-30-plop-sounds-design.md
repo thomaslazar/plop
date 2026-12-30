@@ -13,7 +13,7 @@ minutes.
 
 - **Made in code only.** Tried twice, with five directions in all. The owner found them artificial.
 - **Recordings, shaped in code (chosen).** A few short real pops. The code changes their pitch, layers them and varies
-  them, so nine clips serve all sizes and no two merges sound the same.
+  them, so a few clips serve all sizes and no two merges sound the same.
 - **Long finished recordings per event.** Much bigger, and no pitch that follows the size.
 
 Watery and gurgling sounds, squelches and voices were tried and are out.
@@ -24,13 +24,13 @@ As the owner heard and picked them on the listening page. Its numbers are the re
 
 | Event | Sound |
 |---|---|
-| Letting go | **Tiny pop**, very quiet |
 | Landing | **Dull pop**, louder, deeper and less dull the harder the slime lands |
 | Merging | **Double pop**: one pop and a higher, quieter one right after it. Deeper with every size; from size 7 on with a longer, deeper pop underneath |
 | Big plop | **Popping spree**: one huge pop, then a shower of small ones that climbs in pitch and thins out |
 | Over the line | **Two small pops**, quiet, repeated every 0.65 s |
 | Round lost | **Pops running out**: slower and deeper until they stop |
 
+- Letting go of a slime is silent. It had a tiny pop at first, which the owner took out after playing.
 - Every pop picks one of several clips, never the same twice in a row, with slightly different pitch and loudness.
 - The warning starts only once a slime has been above the line for half a second, so a slime that just passes makes no
   sound, and it stops at once when the danger is over **(call)**.
@@ -65,7 +65,7 @@ As the owner heard and picked them on the listening page. Its numbers are the re
   offline play (`SHELL` in `sw.js`), in the deployment and in the list of `tools/serve.py`.
 - `src/sound.js`: everything about sound. The game calls it with an event and a value and knows nothing about clips. Its
   random choices are seeded and separate from those of the round, so rounds do not change.
-- `docs/art/sounds.html`: the listening page reduced to the six chosen sounds, as reference.
+- `docs/art/sounds.html`: the listening page reduced to the chosen sounds, as reference.
 
 ## Credits
 

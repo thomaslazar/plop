@@ -18,7 +18,7 @@ function asked(event, value) {
 const SIZES = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 test('every event sounds, for every size and force, with clips that exist', () => {
-  const all = [['drop'], ['plop'], ['warn'], ['over'], ...SIZES.map(s => ['merge', s]), ...[0, 0.5, 1].map(f => ['land', f])];
+  const all = [['plop'], ['warn'], ['over'], ...SIZES.map(s => ['merge', s]), ...[0, 0.5, 1].map(f => ['land', f])];
   assert.deepEqual(new Set(all.map(([event]) => event)), new Set(Object.keys(EVENTS)));
   for (const [event, value] of all) {
     const calls = asked(event, value);

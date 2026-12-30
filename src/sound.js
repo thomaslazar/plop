@@ -5,7 +5,7 @@ import {roll} from './core.js';
 
 const RATE = 44100;
 const CLIPS = [2627, 3251, 3355, 3699, 10746, 8295, 2055, 3591, 3408];  // samples of pop 1 to 9 in sounds/pops.wav
-const POP = [1, 2, 3, 4, 8, 9];         // the short ones; 5 and 6 are long, 7 is tiny
+const POP = [1, 2, 3, 4, 8, 9];         // the short ones; 5 and 6 are long, 7 is not used
 const SEED = 1;                         // of the choices made here, apart from those of the round
 const SLOW = 600, FAST = 1540;          // speeds of landings: just let go right above the pile, and down to the empty floor
 const WAIT = 0.5, AGAIN = 0.65;         // seconds over the line until the warning, and until the next one
@@ -19,7 +19,6 @@ const between = (a, b, x) => a * (b / a) ** x;  // even steps in pitch
 // What each event sounds like: (play, value, random). Pure. play(clips, dB, {rate, at, dull}) picks one of the clips: rate
 // is its speed, at the seconds from now, dull cuts off what is above so many Hz.
 export const EVENTS = {
-  drop(play) { play([7, 1], -32, {rate: 1.3}); },
   // f: how hard, 0 to 1, see force.
   land(play, f) { play(POP, -34 + 10 * f, {rate: 0.75 - 0.2 * f, dull: 700 + 1100 * f}); },
   // size: 2 to 10, one more than the new level in core.js.
