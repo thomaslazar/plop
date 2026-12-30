@@ -140,11 +140,15 @@ Read before changing behaviour:
     a `form`, the card. The ornament is drawn again whenever the card changes its size (`dresser`). `open` closes all
     others; `cover` lays `#more` and `#wipe` over the sheet they came from, which stays open but unseen, so closing goes
     back to it. Switches and themes are real inputs, unseen over canvases with slimes.
+  - Sounds: `advance` and `release` pass on what happens, and a filled jar is silent. `warner` gets the time of the round
+    and only slimes that are above the line right now (`down` 0). `cover` calls `quiet` for every sheet but `#end`.
+  - The slider lies in `.slide`, which paints the groove up to `--at`; its thumb is 44 px wide and shows 28. It is outside
+    the labels of its row, or a tap on it could flip the switch. The menu just fits 375 x 548: measure after adding to it.
   - Focus rings show only while `data-keys` is on the root: a key sets it, a touch removes it. iOS Safari counts the focus
     that `showModal` sets as `:focus-visible`, also after a touch.
   - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
     biggest slime; written after each drop, when the page is hidden, and at the end, or a reload would undo a loss),
-    `plop-best`, `plop-sticky` (`on`, `off`),
+    `plop-best`, `plop-sticky` (`on`, `off`), `plop-sound` (`on`, `off`), `plop-volume` (0 to 100, 70 for nonsense),
     `plop-theme` (a key of `THEMES`), `plop-style` (the `id` of a style), `plop-sizes` (how many sizes have been made,
     5 to 10), `plop-plays` (see `src/plays.js`). There may be a second tab: read `plop-best` and `plop-sizes` again
     before writing them.

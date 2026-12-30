@@ -10,6 +10,7 @@ import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 import {t, translate} from './lang.js';
+import {force, warner, unlock, setHidden, setSound, quiet, sound} from './sound.js';
 import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSwitch, logDrop, logTick, logSpeed,
   packed, fileOf} from './plays.js';
 
@@ -18,6 +19,8 @@ const FULL = 40;          // slimes in a filled jar
 const EVERY = 12;         // steps between two slimes while filling
 const GLAD = 1200;        // ms for which faces in the scenery are happy after a big plop
 const ICON = 36;          // width of the pictures of the styles in the menu, as in style.css
+const SAMPLE = 5;         // size of the merge that is heard after a change of the volume
+const VOLUME = 70;        // of 100, until the slider is moved
 const PAUSE = 800;        // ms from the loss to its sheet, or the next quick tap would hit “New game” unseen
 
 const $ = id => document.getElementById(id);
@@ -103,6 +106,10 @@ let droplets = [], floats = [], wait = 0, ending;
 let known = 5;         // how many sizes have been made on this phone
 let glad = 0;          // until when the scenery is happy
 let sticky = store.get('plop-sticky') !== 'off';
+let audible = store.get('plop-sound') !== 'off';
+let volume = /^\d+$/.test(store.get('plop-volume')) ? +store.get('plop-volume') : VOLUME;
+if (volume > 100) volume = VOLUME;
+let warn;              // see warner in sound.js
 const hand = {x: JAR.w / 2};
 
 let rolls = 0;
@@ -113,6 +120,7 @@ function begin(next, beaten = false, most = 0) {
   biggest = Math.max(most, ...game.world.bodies.map(b => b.level));
   setSticky(game.world, sticky);
   droplets = []; floats = []; filled = false; glad = 0;
+  warn = warner();
   clearTimeout(ending);
   learn(game.world.bodies);
   letGo(); restart(); showHand(); showScore();
@@ -136,6 +144,7 @@ function release(x) {
   if (plays.on && !filled) logDrop(plays, game, x);
   const slime = drop(game, x);
   if (!slime) return;
+  if (!filled) sound('drop');
   biggest = Math.max(biggest, slime.level);
   showHand();
   saveRun();
@@ -153,12 +162,15 @@ function advance() {
       logTick(plays, game, events);
     }
     for (const e of events) {
+      if (e.type === 'land') sound('land', force(e.speed));
       if (e.type === 'merge') {
+        if (e.level !== null) sound('merge', e.level + 1);  // the big plop has its own sound, at its end
         painter.join(e.id, e.gone);
         biggest = Math.max(biggest, e.level);  // null counts as 0
         if (e.level >= known) learn([e]);
       }
       if (e.type === 'plop' && !game.over) {  // the jar freezes with the loss
+        sound('plop');
         splash(e);
         glad = performance.now() + GLAD;
       }
@@ -166,8 +178,11 @@ function advance() {
         if (!game.over) floats.push({x: e.x, y: e.y, points: e.points, age: 0});
         showScore();
       }
-      if (e.type === 'over') { letGo(); save(); end(); }
+      if (e.type === 'over') { sound('over'); letGo(); save(); end(); }
     }
+    // By the time of the round, which stands still under a sheet.
+    const above = Object.values(game.clocks).some(({down}) => down === 0);
+    if (!game.over && warn(above, game.time * STEP)) sound('warn');
   }
   for (const d of droplets) { d.vy += 1500 * STEP; d.x += d.vx * STEP; d.y += d.vy * STEP; }
   if (droplets.length) droplets = droplets.filter(d => d.y < JAR.h);
@@ -284,7 +299,10 @@ function open(sheet) {
   cover(sheet);
 }
 // Closing this one goes back to the sheet it lies over.
-const cover = sheet => sheet.showModal();
+function cover(sheet) {
+  if (sheet !== $('end')) quiet();  // the sound of a lost round goes on under its sheet
+  sheet.showModal();
+}
 // What the style puts on the sheets that are open.
 function dress() {
   for (const s of sheets) if (s.open) scene.crown(s.querySelector('.crown'), devicePixelRatio);
@@ -302,7 +320,14 @@ for (const s of sheets) {
   s.addEventListener('close', () => { stale = true; });
   dresser.observe(s.querySelector('form'));
 }
+function showSound() {
+  $('sound').checked = audible;
+  $('volume').disabled = !audible;
+  $('volume').value = volume;
+  $('volume').parentNode.style.setProperty('--at', volume / 100);
+}
 $('menuButton').addEventListener('click', () => {
+  showSound();
   $('sticky').checked = sticky;
   open($('menu'));
 });
@@ -354,6 +379,23 @@ $('sticky').addEventListener('change', () => {
   save(); restart();
 });
 
+$('sound').addEventListener('change', () => {
+  audible = $('sound').checked;
+  store.set('plop-sound', audible ? 'on' : 'off');
+  setSound(audible, volume);
+  showSound();
+  if (audible) sound('merge', SAMPLE);
+});
+$('volume').addEventListener('input', () => {
+  volume = $('volume').valueAsNumber;
+  setSound(audible, volume);
+  showSound();
+});
+$('volume').addEventListener('change', () => {
+  store.set('plop-volume', volume);
+  sound('merge', SAMPLE);
+});
+
 /* ---------- readout ---------- */
 // Counted since the start of the round or the last switch of stickiness and only while slimes move (see speed.js),
 // because Safari's clock is too coarse for single frames. The frame rate is always that of the last half second.
@@ -401,6 +443,9 @@ const letGo = () => { stale = true; aim(hand, {type: 'cancel', id: hand.finger})
 addEventListener('keydown', () => { document.documentElement.dataset.keys = ''; }, true);
 addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys; }, true);
 
+// Sound may start only from a gesture. In the capture phase, so before the sound that the gesture makes.
+for (const name of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(name, unlock, true);
+
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());
 // No magnifying glass on holding or double-tapping the jar.
@@ -409,12 +454,14 @@ canvas.addEventListener('touchstart', e => e.preventDefault(), {passive: false})
 /* ---------- loop ---------- */
 const clock = {};
 document.addEventListener('visibilitychange', () => {
+  setHidden(document.hidden);
   letGo();
   last = NaN; shown = 0; shownAt = performance.now();
   if (document.hidden) save();
 });
 // A hidden page has saved already, and another tab may have gone on since.
-addEventListener('pagehide', () => { if (!document.hidden) save(); });
+addEventListener('pagehide', () => { setHidden(true); if (!document.hidden) save(); });
+addEventListener('pageshow', () => setHidden(document.hidden));
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -431,6 +478,7 @@ function frame(now) {
 }
 
 translate();
+setSound(audible, volume);
 $('build').textContent = t('build', {at: BUILD});
 $('dev').hidden = !dev;
 $('fill').addEventListener('click', () => {

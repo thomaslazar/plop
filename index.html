@@ -63,6 +63,7 @@ try {
     <label><input type="radio" name="theme" value="day" data-label="day"><canvas></canvas></label>
     <label><input type="radio" name="theme" value="night" data-label="night"><canvas></canvas></label>
   </div>
+  <div class="switch"><label for="sound" data-t="sound"></label><span class="slide"><input type="range" id="volume" min="0" max="100" step="5" data-label="volume"></span><label><input type="checkbox" role="switch" switch id="sound"><span class="track" aria-hidden="true"><canvas></canvas><canvas></canvas></span></label></div>
   <label class="switch"><span data-t="sticky"></span><input type="checkbox" role="switch" switch id="sticky"><span class="track" aria-hidden="true"><canvas></canvas><canvas></canvas></span></label>
   <button type="button" id="moreButton" class="plain" data-t="more"></button>
 </form></dialog>
@@ -76,6 +77,7 @@ try {
     <button type="button" id="clear" class="quiet" data-t="logClear"></button>
   </div>
   <button data-t="back"></button>
+  <div id="credits"><h3 data-t="credits"></h3><p data-t="creditSounds"></p><p data-t="creditFonts"></p></div>
   <p id="build"></p>
 </form></dialog>
 <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText"><canvas class="crown" aria-hidden="true"></canvas><form method="dialog">
