@@ -181,7 +181,8 @@ function advance() {
       if (e.type === 'over') { sound('over'); letGo(); save(); end(); }
     }
     // By the time of the round, which stands still under a sheet.
-    const above = Object.values(game.clocks).some(({down}) => down === 0);
+    // The clock of a slime that merges stands still.
+    const above = game.world.bodies.some(b => !b.merge && game.clocks[b.id]?.down === 0);
     if (!game.over && warn(above, game.time * STEP)) sound('warn');
   }
   for (const d of droplets) { d.vy += 1500 * STEP; d.x += d.vx * STEP; d.y += d.vy * STEP; }
@@ -369,7 +370,7 @@ $('share').addEventListener('click', async () => {
 });
 $('again').addEventListener('click', () => open($('ask')));
 $('sure').addEventListener('click', newRound);
-$('end').addEventListener('close', newRound);  // also with Esc: there is nothing to go back to
+$('end').addEventListener('close', () => { quiet(); newRound(); });  // also with Esc: there is nothing to go back to
 $('sticky').addEventListener('change', () => {
   sticky = $('sticky').checked;
   store.set('plop-sticky', sticky ? 'on' : 'off');
@@ -388,13 +389,11 @@ $('sound').addEventListener('change', () => {
 });
 $('volume').addEventListener('input', () => {
   volume = $('volume').valueAsNumber;
+  store.set('plop-volume', volume);  // not on `change`, which a drag that the system ends does not send
   setSound(audible, volume);
   showSound();
 });
-$('volume').addEventListener('change', () => {
-  store.set('plop-volume', volume);
-  sound('merge', SAMPLE);
-});
+$('volume').addEventListener('change', () => sound('merge', SAMPLE));
 
 /* ---------- readout ---------- */
 // Counted since the start of the round or the last switch of stickiness and only while slimes move (see speed.js),
@@ -444,7 +443,7 @@ addEventListener('keydown', () => { document.documentElement.dataset.keys = ''; 
 addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys; }, true);
 
 // Sound may start only from a gesture. In the capture phase, so before the sound that the gesture makes.
-for (const name of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(name, unlock, true);
+for (const name of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(name, unlock, true);
 
 // No zoom: iOS ignores user-scalable=no, so block Safari's pinch gestures (double-tap is off via touch-action).
 for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, e => e.preventDefault());
