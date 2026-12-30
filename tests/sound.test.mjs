@@ -348,6 +348,20 @@ test('a style chosen after a song failed does not wait', async t => {
   assert.deepEqual(playing(), {style: 'candy', n: 6, state: 'play'});
 });
 
+test('nor does one chosen while a song fails', async t => {
+  await begin(t, 'tea', 10);
+  const {createConvolver} = Audio.prototype;
+  t.after(() => { Audio.prototype.createConvolver = createConvolver; });
+  Audio.prototype.createConvolver = () => {
+    Audio.prototype.createConvolver = createConvolver;
+    setStyle('candy', 8);
+    throw new Error('no memory');
+  };
+  setStyle('candy', 7);
+  await pass(t, 3);
+  assert.deepEqual(playing(), {style: 'candy', n: 8, state: 'play'});
+});
+
 test('of several styles in a row only the last one plays', async t => {
   const songs = await begin(t, 'tea', 3);
   setStyle('toybox', 1);

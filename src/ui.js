@@ -10,6 +10,8 @@ import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 import {t, translate} from './lang.js';
+import {setMusic, setStyle as setTune, onSong, hush, playing} from './music/player.js';
+import {volumeFrom, musicFrom, styleFrom, songsFrom, songAfter, muffled} from './soundtrack.js';
 import {force, warner, unlock, setHidden, setSound, quiet, sound} from './sound.js';
 import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSwitch, logDrop, logTick, logSpeed,
   packed, fileOf} from './plays.js';
@@ -20,7 +22,7 @@ const EVERY = 12;         // steps between two slimes while filling
 const GLAD = 1200;        // ms for which faces in the scenery are happy after a big plop
 const ICON = 36;          // width of the pictures of the styles in the menu, as in style.css
 const SAMPLE = 5;         // size of the merge that is heard after a change of the volume
-const VOLUME = 70;        // of 100, until the slider is moved
+const VOLUME = 70, MUSIC = 50;  // of 100, until the sliders are moved
 const PAUSE = 800;        // ms from the loss to its sheet, or the next quick tap would hit “New game” unseen
 
 const $ = id => document.getElementById(id);
@@ -107,8 +109,14 @@ let known = 5;         // how many sizes have been made on this phone
 let glad = 0;          // until when the scenery is happy
 let sticky = store.get('plop-sticky') !== 'off';
 let audible = store.get('plop-sound') !== 'off';
-let volume = /^\d+$/.test(store.get('plop-volume')) ? +store.get('plop-volume') : VOLUME;
-if (volume > 100) volume = VOLUME;
+let volume = volumeFrom(store.get('plop-volume'), VOLUME);
+let musical = musicFrom(store.get('plop-music'), store.get('plop-sound'));
+// At once, or switching the pops later would also switch the music.
+if (store.get('plop-music') === null) store.set('plop-music', musical ? 'on' : 'off');
+let loudness = volumeFrom(store.get('plop-music-volume'), MUSIC);
+let tune = styleFrom(store.get('plop-music-style'));
+const songs = {};      // the next song of each style played since the page was opened, as storage may be blocked
+const nextSong = style => songs[style] ?? songsFrom(store.get('plop-songs'))[style];
 let warn;              // see warner in sound.js
 const hand = {x: JAR.w / 2};
 
@@ -121,6 +129,7 @@ function begin(next, beaten = false, most = 0) {
   setSticky(game.world, sticky);
   droplets = []; floats = []; filled = false; glad = 0;
   warn = warner();
+  hush(game.over);
   clearTimeout(ending);
   learn(game.world.bodies);
   letGo(); restart(); showHand(); showScore();
@@ -182,7 +191,9 @@ function advance() {
     // By the time of the round, which stands still under a sheet.
     // The clock of a slime that merges stands still.
     const above = game.world.bodies.some(b => !b.merge && game.clocks[b.id]?.down === 0);
-    if (!game.over && warn(above, game.time * STEP)) sound('warn');
+    const warned = !game.over && warn(above, game.time * STEP), dull = muffled(game, warned);
+    if (warned) sound('warn');
+    if (dull !== null) hush(dull, true);
   }
   for (const d of droplets) { d.vy += 1500 * STEP; d.x += d.vx * STEP; d.y += d.vy * STEP; }
   if (droplets.length) droplets = droplets.filter(d => d.y < JAR.h);
@@ -289,7 +300,7 @@ function showScore() {
 }
 
 /* ---------- sheets ---------- */
-const sheets = [$('menu'), $('more'), $('ask'), $('wipe'), $('end')];
+const sheets = [$('menu'), $('audio'), $('more'), $('ask'), $('wipe'), $('end')];
 // Whether the jar stands still.
 const resting = () => game.over || sideways.matches || sheets.some(s => s.open);
 
@@ -321,16 +332,25 @@ for (const s of sheets) {
   dresser.observe(s.querySelector('form'));
 }
 function showSound() {
-  $('sound').checked = audible;
-  $('volume').disabled = !audible;
-  $('volume').value = volume;
-  $('volume').parentNode.style.setProperty('--at', volume / 100);
+  for (const [id, on, slider, value] of [['music', musical, 'musicVolume', loudness], ['sound', audible, 'volume', volume]]) {
+    $(id).checked = on;
+    $(slider).disabled = !on;
+    $(slider).value = value;
+    $(slider).parentNode.style.setProperty('--at', value / 100);
+  }
+  showSong();
+}
+function showSong() {
+  for (const input of $('tunes').querySelectorAll('input')) {
+    input.checked = input.value === tune;
+    input.parentNode.querySelector('small').textContent = musical && input.checked ? t('song', {n: playing().n}) : '';
+  }
 }
 $('menuButton').addEventListener('click', () => {
-  showSound();
   $('sticky').checked = sticky;
   open($('menu'));
 });
+$('audioButton').addEventListener('click', () => { showSound(); cover($('audio')); });
 $('moreButton').addEventListener('click', () => { showLog(); cover($('more')); });
 $('styles').addEventListener('change', e => {
   setStyle(e.target.value);
@@ -393,6 +413,29 @@ $('volume').addEventListener('input', () => {
   showSound();
 });
 $('volume').addEventListener('change', () => sound('merge', SAMPLE));
+$('music').addEventListener('change', () => {
+  musical = $('music').checked;
+  store.set('plop-music', musical ? 'on' : 'off');
+  setMusic(musical, loudness);
+  showSound();
+});
+$('musicVolume').addEventListener('input', () => {
+  loudness = $('musicVolume').valueAsNumber;
+  store.set('plop-music-volume', loudness);
+  setMusic(musical, loudness);
+  showSound();
+});
+$('tunes').addEventListener('change', e => {
+  tune = e.target.value;
+  store.set('plop-music-style', tune);
+  setTune(tune, nextSong(tune));
+  showSong();
+});
+onSong((style, n) => {
+  songs[style] = songAfter(n);
+  store.set('plop-songs', JSON.stringify({...songsFrom(store.get('plop-songs')), [style]: songs[style]}));
+  showSong();
+});
 
 /* ---------- readout ---------- */
 // Counted since the start of the round or the last switch of stickiness and only while slimes move (see speed.js),
@@ -477,6 +520,8 @@ function frame(now) {
 
 translate();
 setSound(audible, volume);
+setMusic(musical, loudness);
+setTune(tune, nextSong(tune));
 $('build').textContent = t('build', {at: BUILD});
 $('dev').hidden = !dev;
 $('fill').addEventListener('click', () => {

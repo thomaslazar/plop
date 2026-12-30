@@ -5,6 +5,7 @@ import {mulberry32} from './rng.js';
 import {melody} from './melody.js';
 
 export const STEPS = 16;       // per bar
+export const SONGS = 1000;     // of a style, then it starts over
 export const PLAY_FOR = 300;   // seconds a song plays before it may change
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const mod = (a, n) => ((a % n) + n) % n;

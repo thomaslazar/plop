@@ -2,7 +2,7 @@
 // come from there. A timer looks a little ahead (LOOK seconds, every TICK ms) and places the notes on the audio clock.
 // Every song has a node graph of its own (instruments.js): the old one walks off and is thrown away with its echoes.
 import {check, share} from '../sound.js';
-import {STEPS, changeAt, compose, events, sectionAt} from './compose.js';
+import {SONGS, STEPS, changeAt, compose, events, sectionAt} from './compose.js';
 import {instruments, prepare, redirectable, renew} from './instruments.js';
 import {rest} from './notes.js';
 
@@ -12,7 +12,6 @@ const FADE = 0.06, SWITCH = 0.08;         // seconds to fade out before a sleep,
 const AHEAD = 30;                         // seconds before its start in which the next song is prepared
 const WALK = 2;                           // bars over which the old one leaves
 const RETRY = 5;                          // seconds after a song could not be prepared
-const SONGS = 1000;                       // of a style, then it starts over
 const DULL = 350, LOW = 10 ** (-10 / 20);  // hushed: Hz and gain
 const SHUT = 0.25, OPEN = 0.5;            // seconds to get there and back
 const BELLS = 10, RISE = 0.15;            // seconds between two runs of bells, and until one starts: the filter opens first
@@ -93,7 +92,7 @@ async function load() {
     mine.ready = await (mine.had ? renew(c, mine.had) : prepare(c, mine.song));
   } catch {
     mine.had = null;                      // next time all is made anew
-    if (c === ctx) retry = c.currentTime + RETRY;
+    if (c === ctx && next === mine) retry = c.currentTime + RETRY;
   }
   if (busy === c) busy = null;
 }

@@ -136,8 +136,7 @@ Read before changing behaviour:
     (`ROUND`) changes nothing up to 0.9 and bends the rest to stay below 1. The context sleeps only if neither wants it.
 - `sounds/pops.wav`: nine pops one after the other, mono, 16 bit, 44100 Hz. Their lengths are `CLIPS` in `src/sound.js`:
   change both. What comes from others is listed in `CREDITS.md`.
-- `src/music/`: the songs and their instruments, described in `docs/music.md`. They know nothing of the game, and
-  `src/ui.js` does not play them yet.
+- `src/music/`: the songs and their instruments, described in `docs/music.md`. They know nothing of the game.
   - `compose(style, n)` is pure and always gives the same song. The owner picked the songs by ear: another order of the
     random draws in `compose.js` or `melody.js`, or a changed list, changes them.
   - `notes.js` is also the worker that computes the notes, so its address is relative to `import.meta.url`. `notesOf` has
@@ -147,6 +146,9 @@ Read before changing behaviour:
     every merge has to stay 6 dB above the loudest chorus.
   - Whatever prepares a song gives way (`rest`) after a few ms of work, or the game drops frames.
   - No file there may contain the names of the two buzzing wave forms; a test looks for them.
+- `src/soundtrack.js`: pure: the settings of the sounds as read from storage, with their defaults, the next song of each
+  style, and when the music is `muffled`. `src/ui.js` passes that on to `hush` after every step, so nothing changes while
+  the jar stands still; `begin` sets it for a new or restored round.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
@@ -157,20 +159,25 @@ Read before changing behaviour:
   jar stands still while one is open or the phone is held sideways (`resting`).
   - A sheet is a see-through `<dialog>` with a `.crown` canvas (the ornament of the style, `crown` in `src/styles/`) and
     a `form`, the card. The ornament is drawn again whenever the card changes its size (`dresser`). `open` closes all
-    others; `cover` lays `#more` and `#wipe` over the sheet they came from, which stays open but unseen, so closing goes
-    back to it. Switches and themes are real inputs, unseen over canvases with slimes.
+    others; `cover` lays `#audio`, `#more` and `#wipe` over the sheet they came from, which stays open but unseen, so
+    closing goes back to it. Switches and themes are real inputs, unseen over canvases with slimes.
   - Sounds: `advance` and `release` pass on what happens, and a filled jar is silent. `warner` gets the time of the round
     and only slimes that are above the line right now (`down` 0). `cover` calls `quiet` for every sheet but `#end`.
-  - The slider lies in `.slide`, which paints the groove up to `--at`; its thumb is 44 px wide and shows 28. It is outside
-    the labels of its row, or a tap on it could flip the switch. The menu just fits 375 x 548: measure after adding to it.
+  - `#audio` is the sheet “Sound”: `music`, `musicVolume` and `tunes` (the styles) are the music, `sound` and `volume` the
+    pops. The chosen style shows the number of its song while the music is on.
+  - A slider lies in `.slide`, which paints the groove up to `--at`; its thumb is 44 px wide and shows 28. It is outside
+    the label of its switch, or a tap on it could flip that. The menu just fits 375 x 548: measure after adding to it.
   - Focus rings show only while `data-keys` is on the root: a key sets it, a touch removes it. iOS Safari counts the focus
     that `showModal` sets as `:focus-visible`, also after a touch.
   - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
     biggest slime; written after each drop, when the page is hidden, and at the end, or a reload would undo a loss),
     `plop-best`, `plop-sticky` (`on`, `off`), `plop-sound` (`on`, `off`), `plop-volume` (0 to 100, 70 for nonsense),
+    `plop-music` (`on`, `off`; written at the first start, `off` if `plop-sound` is), `plop-music-volume` (0 to 100, 50 for
+    nonsense), `plop-music-style` (`toybox`, `candy`, `tea`), `plop-songs` (JSON: the next number of each style, 1 to 1000,
+    written when a song starts),
     `plop-theme` (a key of `THEMES`), `plop-style` (the `id` of a style), `plop-sizes` (how many sizes have been made,
-    5 to 10), `plop-plays` (see `src/plays.js`). There may be a second tab: read `plop-best` and `plop-sizes` again
-    before writing them.
+    5 to 10), `plop-plays` (see `src/plays.js`). There may be a second tab: read `plop-best`, `plop-sizes` and
+    `plop-songs` again before writing them.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.
@@ -191,8 +198,8 @@ Read before changing behaviour:
   slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing
   through a pile), `sleep` (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and
   lose clocks), `sound` (pops and the player of the music, with a stand-in for Web Audio), `music` (songs and
-  their notes), `save`. `shape.mjs` holds the shared helpers. Keep slow tests
-  spread over the files, which run in parallel.
+  their notes), `soundtrack` (settings, next songs, when the music is muffled), `save`. `shape.mjs` holds the
+  shared helpers. Keep slow tests spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the
   slimes, `art/ui-mockup.html` for the styles, menu and end of a round, `art/sounds.html` for the sounds and
   `art/music/index.html` for the music, with its own copy of the modules (run `python3 -m http.server 8090` in the root of
