@@ -208,11 +208,7 @@ See `2026-12-29-plop-styles-themes-design.md` for the screen and the menu. What 
 
 ## Sound
 
-Made in code with Web Audio, no files. Soft squelch on landing (louder with a harder landing), a wet
-blip on merging that gets lower with size, a deep plop for the biggest pair, a quiet warning while
-the lose clock runs **(call)**. Many small bumps at once are thinned out. The menu has an on/off switch and
-a volume slider; both are remembered, and switching sound back on keeps the volume. Moving the slider plays a short
-sample **(call)**. The phone's silent switch is respected. Take the iPhone handling from `src/audio.js` in Override.
+See `2026-12-30-plop-sounds-design.md`: recorded pops, shaped in code.
 
 ## Saving
 
