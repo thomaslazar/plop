@@ -26,8 +26,12 @@ Read before changing behaviour:
   Markdown and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
   8080 and 8081, which the siblings use.
 - Play log report: `node tools/plays.mjs <file> [file ...]`, over logs downloaded from the menu.
-- Test: `node --test` (not `node --test tests/`). Takes about 8 s and has to stay under 15: one or two seeds per test,
+- Test: `tools/capped.sh node --test` (not `node --test tests/`). Takes about 11 s and has to stay under 15: one or two seeds per test,
   and only tests of what a player would notice, none that pin tuning numbers.
+- **On the owner's computer, start every test, benchmark, script and headless browser through `tools/capped.sh`**, which allows 2 GB.
+  A failing test once took 12 GB, and the system killed the owner's editor with it. In a test, never hand
+  audio samples, worlds or other big data to `assert.equal` or `deepEqual`: when they fail, they print all of it. Use
+  `assert.ok(a === b)`, or compare a length or a sum. Before breaking code on purpose to see a test fail, check that.
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
   `master`, and for now also to `feat/first-version`: every push there replaces the live prototype. Another branch has
   to be added there and allowed in the `github-pages` environment. There are no version numbers: the workflow writes the
@@ -194,7 +198,7 @@ Read before changing behaviour:
   `art/music/index.html` for the music, with its own copy of the modules (run `python3 -m http.server 8090` in the root of
   the repository, then open `/docs/art/sounds.html` or `/docs/art/music/index.html`).
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
-  `tools/plays.mjs`: play log report.
+  `tools/plays.mjs`: play log report. `tools/capped.sh`: the memory limit.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `CREDITS.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
 - `.github/pull_request_template.md`: change checklist.
 - The planned code layout is in the spec under "Files".
@@ -216,6 +220,6 @@ Read before changing behaviour:
   lines (Claude, Claude Code or any other tool) to commits, PR bodies, issues or docs.
 - No em-dashes in UI copy or docs. Use typographic apostrophes (’) in visible text.
 - Visible text only in `lang/`. German follows the rules in `CONTRIBUTING.md`.
-- Rerun `node --test` after changes, and the bot (once it exists) after rule or balance changes.
+- Rerun the tests after changes, and the bot (once it exists) after rule or balance changes.
 - Design decisions go in a spec under `docs/superpowers/specs/`.
 - New site files go into the deploy workflow's copy step and, if needed offline, into `SHELL` in `sw.js`.
