@@ -74,6 +74,7 @@ let on = true, volume = 70, hidden = false;
 let user = null, served = false;        // who else plays on the context, see share, and whether it may right now
 let nap = 0, asleep = false, asked = 0;  // the timer of the suspend, whether it was called, and when a resume was
 let stuck = false, back = false;        // a context that did not resume; an iOS tab that was left
+let halted = null;                      // the time at which the clock of a running context stood still
 let drawn = 0, lands = [];              // random numbers used; the times of the last landings
 const before = {};                      // which clip a group had last
 const nav = globalThis.navigator;
@@ -208,26 +209,40 @@ function wake() {
   }
 }
 
+// iOS can call a context running while its clock stands still, also on a page that was never hidden, as during a call.
+// The next gesture looks again, so a page that was only held up does no harm.
+function watch() {
+  if (ctx.state !== 'running' || asleep) return;
+  const c = ctx, clock = c.currentTime;
+  setTimeout(() => {
+    if (c === ctx && needed() && c.state === 'running' && !asleep && c.currentTime === clock) halted = clock;
+  }, RESUME);
+}
+
 // From every gesture, before the sound it makes. After the phone was locked or the tab left, iOS can leave a context
 // stopped for good, or call it running while it stays silent: then the next gesture builds a new one. pointerdown does
 // not count as a gesture there. A gesture also means that the page is visible, which Safari does not always tell.
 export function unlock(event) {
   hidden = !!globalThis.document?.hidden;
-  if (ctx && !hidden && ((stuck && ctx.state !== 'running') || back) && event?.type !== 'pointerdown') {
+  const dead = back || (ctx?.state === 'running' ? ctx.currentTime === halted : stuck);
+  if (ctx && !hidden && dead && event?.type !== 'pointerdown') {
     clearTimeout(nap);
     serve(false);
     ctx.onstatechange = null;
     try { ctx.close().catch(() => {}); } catch {}
     ctx = null;
     asleep = back = stuck = false;
+    halted = null;
   }
   if (!ctx) try { build(); } catch { ctx = null; return; }
   wake();
+  watch();
 }
 
 export function setHidden(v) {
   if (v && ctx) back = IOS && !nav.standalone;  // from the home screen it comes back by itself
   hidden = !!v;
+  halted = null;
   wake();
 }
 

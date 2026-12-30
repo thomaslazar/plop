@@ -35,13 +35,14 @@ export function notesOf(song) {
   return [...found.values()];
 }
 
-const PATIENCE = 20000;     // ms until a worker that says nothing counts as broken
+const PATIENCE = 20000;     // ms until a worker that says nothing is dropped
+const LATE = new Error('the worker does not answer');  // perhaps the phone was locked: the next song gets a new one
 let worker = null, failed = false, asked = 0;
 const waiting = new Map();  // {resolve, reject, timer} by number of the request
 
 function giveUp(error) {
-  failed = true;
-  worker.terminate();
+  worker?.terminate();
+  worker = null;
   for (const {reject, timer} of waiting.values()) {
     clearTimeout(timer);
     reject(error);
@@ -53,15 +54,16 @@ function ask(song, rate) {
   if (!worker) {
     worker = new Worker(new URL('./notes.js', import.meta.url), {type: 'module'});
     worker.onmessage = ({data: {id, samples}}) => {
-      const {resolve, timer} = waiting.get(id);
-      clearTimeout(timer);
-      resolve(samples);
+      const asker = waiting.get(id);
+      if (!asker) return;  // given up just before
+      clearTimeout(asker.timer);
+      asker.resolve(samples);
       waiting.delete(id);
     };
     worker.onerror = giveUp;
   }
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => giveUp(new Error('the worker does not answer')), PATIENCE);
+    const timer = setTimeout(() => giveUp(LATE), PATIENCE);
     waiting.set(++asked, {resolve, reject, timer});
     worker.postMessage({id: asked, song, rate});
   });
@@ -71,7 +73,7 @@ export const rest = () => new Promise(go => setTimeout(go, 0));  // lets the pag
 
 // Map 'toy:midi' -> Float32Array.
 export async function render(song, rate) {
-  if (globalThis.Worker && !failed) try { return await ask(song, rate); } catch { failed = true; }
+  if (globalThis.Worker && !failed) try { return await ask(song, rate); } catch (e) { failed = e !== LATE; }
   const samples = new Map();
   for (const [toy, m] of notesOf(song)) {
     samples.set(`${toy}:${m}`, note(toy, m, rate));

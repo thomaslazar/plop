@@ -124,7 +124,7 @@ Read before changing behaviour:
   event, pure: change how it sounds there. `sound(event, value)` plays it: `land` takes `force(speed)`, `merge` the size 2 to 10, one
   more than `level`. `warner()` says when `warn` is due. The random choices have a seed of their own.
   - `unlock(event)` belongs in every gesture, `setHidden` in every change of visibility: iOS leaves contexts stopped or
-    silent, and only a gesture can build a new one. Everything is silent, and nothing throws, without Web Audio or clips.
+    silent, or running with a clock that stands still (`watch`), and only a gesture can build a new one. Everything is silent, and nothing throws, without Web Audio or clips.
   - `quiet()` ends all that sounds or is still to come, as do switching off and hiding; a sound right after it is heard.
   - The output is a gain (the volume) and a limiter, whose `knee` has to stay 0, or loud moments clip. Loudness is
     given in dB for the loudest 50 ms above 350 Hz of a clip, about what the speaker of a phone gives.

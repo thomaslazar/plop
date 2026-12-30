@@ -155,12 +155,13 @@ test('plays from the first tap on, but not while switched off or hidden, and thi
 // Time passes: for the timers, and for the audio clock while it runs.
 async function pass(t, seconds) {
   for (let i = 0; i < seconds * 10; i++) {
-    if (live.state === 'running') live.currentTime += 0.1;
+    if (live.state === 'running' && !live.frozen) live.currentTime += 0.1;
     t.mock.timers.tick(100);
     await new Promise(done => setImmediate(done));
   }
 }
 const bar = song => STEPS * 15 / song.bpm;
+let given = 0;   // songs the worker was given
 const ROOM = 8;  // seconds, more than enough until a song has begun
 
 // Starts song n of a style on a new page, as far as sound.js and the player can tell. Returns the songs that start.
@@ -169,6 +170,7 @@ async function begin(t, style, n) {
   globalThis.OfflineAudioContext = Offline;
   globalThis.Worker = class {
     postMessage({id, song}) {
+      given++;
       const made = new Map(notesOf(song).map(([toy, m]) => [`${toy}:${m}`, new Float32Array(80)]));
       queueMicrotask(() => this.onmessage({data: {id, samples: made}}));
     }
@@ -247,6 +249,103 @@ test('a dead context is replaced by the next tap, and the song goes on in its ba
   assert.deepEqual(songs, ['candy 1', 'candy 2']);
   const all = 200 + after, due = changeAt(song, 0) * bar(song);
   assert.ok(all > due - 1 && all < due + 15, `${all} s instead of ${due}`);  // it was prepared twice
+});
+
+const tap = () => { for (const type of ['pointerdown', 'pointerup', 'click']) unlock({type}); };
+
+test('a context whose clock stands still is replaced, without computing the song again', async t => {
+  const songs = await begin(t, 'tea', 6), old = live, before = given;
+  await pass(t, 20);
+  old.frozen = true;
+  tap();
+  assert.equal(live, old);
+  await pass(t, 1);
+  tap();
+  assert.notEqual(live, old);
+  assert.equal(old.state, 'closed');
+  sources = [];
+  await pass(t, ROOM);
+  assert.ok(sources.some(heard) && playing().state === 'play');
+  assert.deepEqual([songs, given], [['tea 6'], before]);
+});
+
+test('a healthy context is kept', async t => {
+  await begin(t, 'tea', 7);
+  const old = live;
+  for (const wait of [0.1, 0.4, 1, 5]) {
+    tap();
+    await pass(t, wait);
+    tap();
+  }
+  setHidden(true);
+  await pass(t, 5);
+  setHidden(false);
+  tap();
+  await pass(t, 1);
+  tap();
+  old.frozen = true;           // held up for a moment only
+  await pass(t, 1);
+  old.frozen = false;
+  await pass(t, 0.1);
+  tap();
+  assert.equal(live, old);
+});
+
+test('an iPhone tab that was left gets a new context with the next tap, once', async t => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), main = live;
+  t.after(() => {
+    Object.defineProperty(globalThis, 'navigator', was);
+    live = main;
+  });
+  Object.defineProperty(globalThis, 'navigator', {value: {userAgent: 'iPhone'}, configurable: true});
+  const phone = await import('../src/sound.js?iphone');
+  t.mock.timers.enable({apis: ['setTimeout']});
+  phone.unlock({type: 'click'});
+  const old = live;
+  await pass(t, 1);
+  phone.setHidden(true);
+  await pass(t, 1);
+  phone.setHidden(false);
+  phone.unlock({type: 'pointerdown'});
+  assert.equal(live, old, 'not a gesture there');
+  phone.unlock({type: 'click'});
+  const fresh = live;
+  assert.notEqual(fresh, old);
+  await pass(t, 1);
+  phone.unlock({type: 'click'});
+  assert.equal(live, fresh);
+});
+
+test('music switched off and on while a song leaves is heard at once', async t => {
+  await begin(t, 'tea', 8);
+  const song = compose('tea', 8);
+  setSound(true, 70);
+  await pass(t, changeAt(song, 0) * bar(song) - ROOM - 3);
+  const leaving = () => sources.filter(heard).some(from => [...path(from)].some(x => x.frequency?.goal === 300));
+  sources = [];
+  await pass(t, 1);
+  assert.ok(leaving());
+  setMusic(false, 50);
+  await pass(t, 5);
+  setMusic(true, 50);
+  sources = [];
+  await pass(t, 3);
+  assert.equal(playing().n, 8);
+  assert.ok(sources.some(heard) && !leaving());
+});
+
+test('a style chosen after a song failed does not wait', async t => {
+  await begin(t, 'tea', 9);
+  const {createConvolver} = Audio.prototype;
+  t.after(() => { Audio.prototype.createConvolver = createConvolver; });
+  Audio.prototype.createConvolver = () => { throw new Error('no memory'); };
+  setStyle('candy', 5);
+  await pass(t, 3);
+  assert.equal(playing().state, 'load');
+  Audio.prototype.createConvolver = createConvolver;
+  setStyle('candy', 6);
+  await pass(t, 3);
+  assert.deepEqual(playing(), {style: 'candy', n: 6, state: 'play'});
 });
 
 test('of several styles in a row only the last one plays', async t => {

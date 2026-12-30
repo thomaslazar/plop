@@ -80,23 +80,32 @@ test('every note is ready before a song starts, however long it plays', () => {
   }
 });
 
-test('a worker that never answers is given up', async t => {
+test('a worker that never answers is given up, and the next song gets a new one', async t => {
   t.after(() => { delete globalThis.Worker; });
   t.mock.timers.enable({apis: ['setTimeout']});
-  const {render} = await import('../src/music/notes.js?slow');  // a worker given up is given up for good
+  const {render} = await import('../src/music/notes.js?slow');
   let ended = false;
   globalThis.Worker = class {
     postMessage() {}
     terminate() { ended = true; }
   };
-  let samples = null;
-  render(songs.tea[0], 8000).then(d => { samples = d; });
-  t.mock.timers.tick(60000);
-  for (let i = 0; i < 1000 && !samples; i++) {
-    await new Promise(done => setImmediate(done));
-    t.mock.timers.tick(1);
-  }
+  const rendered = async (song, wait) => {
+    let samples = null;
+    render(song, 8000).then(d => { samples = d; });
+    t.mock.timers.tick(wait);
+    for (let i = 0; i < 1000 && !samples; i++) {
+      await new Promise(done => setImmediate(done));
+      t.mock.timers.tick(1);
+    }
+    return samples;
+  };
+  const samples = await rendered(songs.tea[0], 60000);
   assert.ok(ended && samples?.size);
+  globalThis.Worker = class {
+    postMessage({id}) { queueMicrotask(() => this.onmessage({data: {id, samples: 'by a worker'}})); }
+  };
+  // Not `equal`: if it failed, it would print all samples of a song, which takes 12 GB.
+  assert.ok(await rendered(songs.tea[1], 0) === 'by a worker');
 });
 
 // Without a worker, as in Node, and with one that breaks.

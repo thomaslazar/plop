@@ -105,6 +105,19 @@ export async function prepare(ctx, song) {
   return {hits, notes, verb, r};
 }
 
+// The same for a new context with the same sample rate: only the convolvers belong to the old one.
+export async function renew(ctx, {verb, ...others}) {
+  const fresh = [];
+  for (const {node: {buffer}, after} of verb) {
+    await rest();
+    const node = ctx.createConvolver();
+    node.normalize = false;
+    node.buffer = buffer;
+    fresh.push({node, after});
+  }
+  return {...others, verb: fresh};
+}
+
 export function instruments(ctx, song, {hits, notes, verb, r}, out) {
   const {style, knob} = song, step = 15 / song.bpm, trim = TRIM[style];
   const all = [], live = new Set(), over = [];  // the lasting nodes; what sounds; [when it is silent, node] to unplug

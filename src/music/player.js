@@ -3,7 +3,7 @@
 // Every song has a node graph of its own (instruments.js): the old one walks off and is thrown away with its echoes.
 import {check, share} from '../sound.js';
 import {STEPS, changeAt, compose, events, sectionAt} from './compose.js';
-import {instruments, prepare, redirectable} from './instruments.js';
+import {instruments, prepare, redirectable, renew} from './instruments.js';
 import {rest} from './notes.js';
 
 const LOOK = 0.2, TICK = 25;
@@ -20,17 +20,18 @@ const BELLS = 10, RISE = 0.15;            // seconds between two runs of bells, 
 let ctx = null, timer = 0, on = false, volume = 50, tell = () => {};
 // Songs go into tone and on through two gains, for hush and for the volume. The others move all three.
 let tone = null, setTone = null, setLow = null, setOut = null;
-// What plays: {style, n, song, graph, step, at, swap, leaving, bar}. step comes next, at its time; swap: the step at
-// which the next song starts; bar: the notes of this one.
+// What plays: {style, n, song, ready, graph, step, at, swap, leaving, bar}. step comes next, at its time; swap: the
+// step at which the next song starts; bar: the notes of this one.
 let cur = null;
-// What comes: {style, n, from, song, ready}. from: its first step; ready: what prepare gave.
+// What comes: {style, n, from, song, ready, had}. from: its first step; ready: what prepare gave; had: the same for the
+// context before.
 let next = null;
 let gone = [], free = 0;                  // [graph, when it is silent] each, and when the next song may start
 let busy = null, retry = 0;               // the context a song is being prepared for, and when to try again
 let hushed = false, rang = -Infinity;     // rang: when the bells were last heard
 
 const sp = song => 15 / song.bpm;         // seconds per step
-const wanted = (style, n, from = 0) => ({style, n, from, song: null, ready: null});
+const wanted = (style, n, from = 0, had = null) => ({style, n, from, song: null, ready: null, had});
 const linear = (a, b, x) => a + (b - a) * x, even = (a, b, x) => a * (b / a) ** x;
 
 function attach(c, to) {
@@ -51,9 +52,10 @@ function attach(c, to) {
   setTone = redirectable(tone.frequency, hushed ? DULL : open, 'exponentialRampToValueAtTime', even);
   setLow = redirectable(low.gain, hushed ? LOW : 1, 'linearRampToValueAtTime', linear);
   setOut = redirectable(out.gain, 0, 'linearRampToValueAtTime', linear);
-  // What was prepared belongs to the old context. The song goes on from the start of its bar.
-  if (cur) next = wanted(cur.style, cur.n, Math.floor(cur.step / STEPS) * STEPS);
-  else if (next) next = wanted(next.style, next.n, next.from);
+  // The song goes on from the start of its bar.
+  const old = cur ?? next, had = ctx?.sampleRate === c.sampleRate ? old?.ready ?? old?.had : null;
+  if (cur) next = wanted(cur.style, cur.n, Math.floor(cur.step / STEPS) * STEPS, had);
+  else if (next) next = wanted(next.style, next.n, next.from, had);
   ctx = c;
   cur = null;
   gone = [];
@@ -70,6 +72,8 @@ share({
     if (c !== ctx) attach(c, to);
     timer = setInterval(pump, TICK);
     fade(loud());
+    // While the pops kept the clock running, a song on its way out has fallen silent.
+    if (cur?.leaving) stay(Math.ceil(cur.step / STEPS) + 1);
   },
   stop() {
     clearInterval(timer);
@@ -86,17 +90,27 @@ async function load() {
     await rest();                         // each step in a task of its own, so that none holds up a frame for long
     mine.song = compose(mine.style, mine.n);
     await rest();
-    mine.ready = await prepare(c, mine.song);
-  } catch { if (c === ctx) retry = c.currentTime + RETRY; }
+    mine.ready = await (mine.had ? renew(c, mine.had) : prepare(c, mine.song));
+  } catch {
+    mine.had = null;                      // next time all is made anew
+    if (c === ctx) retry = c.currentTime + RETRY;
+  }
   if (busy === c) busy = null;
 }
 
 function begin(at) {
   const {style, n, from, song, ready} = next;
-  cur = {style, n, song, graph: instruments(ctx, song, ready, tone), step: from, at, leaving: false, bar: []};
+  cur = {style, n, song, ready, graph: instruments(ctx, song, ready, tone), step: from, at, leaving: false, bar: []};
   cur.swap = changeAt(song, from / STEPS) * STEPS;
   next = null;
   if (!from) tell(style, n);
+}
+
+// The playing song goes on, to a section that starts two bars after `bar` or later.
+function stay(bar) {
+  if (cur.leaving) cur.graph.stay(ctx.currentTime);
+  cur.leaving = false;
+  cur.swap = changeAt(cur.song, bar) * STEPS;
 }
 
 // Prepares the next song and lets the playing one leave. In danger, or if the next one is not ready, it stays for
@@ -105,11 +119,8 @@ function change(now) {
   const {song, graph, step, style, n} = cur, left = cur.at + (cur.swap - step) * sp(song) - now;
   if (left < AHEAD) next ??= wanted(style, n % SONGS + 1);
   if (left > WALK * STEPS * sp(song)) return;
-  if (hushed || !next.ready) {
-    if (cur.leaving) graph.stay(now);
-    cur.leaving = false;
-    cur.swap = changeAt(song, Math.ceil(step / STEPS)) * STEPS;
-  } else if (!cur.leaving) {
+  if (hushed || !next.ready) stay(Math.ceil(step / STEPS));
+  else if (!cur.leaving) {
     graph.leave(now, now + left - 0.03);
     cur.leaving = true;
   }
@@ -159,6 +170,7 @@ export function setStyle(style, n) {
   const is = x => x?.style === style && x.n === n;
   if (is(cur ?? next)) return;
   if (!is(next)) next = wanted(style, n);
+  retry = 0;
   if (!cur) return;
   const now = ctx.currentTime;
   free = now + SWITCH;
