@@ -4,7 +4,7 @@ What comes after the first version of Plop. Each item gets its own spec, plan an
 
 - **Livelier music in a tight spot.** The closer the pile gets to the line, the busier the same song: more shaker, more
   little runs, slightly faster (about 5 %, Candy pop 10 %, Bubble tea not at all), and back again slowly. Nervous, but
-  still cute. A pile can stay near the line for minutes, so it must not tire. Only if the family misses it once they have
+  still cute. A pile can stay near the line for minutes, so it must not tire. Only if the players miss it once they have
   played with the music.
 - **Levels.** Procedurally generated levels next to the endless game, if we find a system that is
   actually fun.

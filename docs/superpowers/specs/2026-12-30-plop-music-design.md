@@ -56,7 +56,8 @@ Plop has pops but no music. It should have happy, kawaii music: cute, bubbly and
 - While a slime is above the line and its 4 seconds run, the music turns dull and quiet, so that the warning pops stand
   out. It starts together with the first warning, after half a second, so a slime that just passes changes nothing
   **(call)**.
-- When the danger is over, the music opens up again within about half a second, with a little run of bells in the key of
+- The danger is over once the clocks of all slimes have run out again, mostly 0.5 to 1.7 s after the last one dropped below the
+  line or merged. Then the music opens up within half a second, with a little run of bells in the key of
   the song. No second run within 10 seconds, so a slime rocking on the line does not set off one after the other
   **(call)**.
 - When the round is lost, the music stays muffled until the next round starts, then opens up without the bells.
@@ -119,7 +120,7 @@ Only what a player would notice, and the whole suite stays under 15 s:
 
 In a headless browser, once before deployment: levels of the music against the pops, no distortion, a change of song, the
 sheet on every phone size, offline, and an update from the live version with a saved round. How it sounds and how smooth it
-is on an iPhone, only the owner and the family can tell.
+is on an iPhone, only the owner and the players can tell.
 
 ## Not now
 

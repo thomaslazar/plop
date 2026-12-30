@@ -115,7 +115,7 @@ let musical = musicFrom(store.get('plop-music'), store.get('plop-sound'));
 if (store.get('plop-music') === null) store.set('plop-music', musical ? 'on' : 'off');
 let loudness = volumeFrom(store.get('plop-music-volume'), MUSIC);
 let tune = styleFrom(store.get('plop-music-style'));
-const songs = {};      // the next song of each style played since the page was opened, as storage may be blocked
+const songs = {};      // the next song of each style that could not be stored
 const nextSong = style => songs[style] ?? songsFrom(store.get('plop-songs'))[style];
 let warn;              // see warner in sound.js
 const hand = {x: JAR.w / 2};
@@ -433,7 +433,8 @@ $('tunes').addEventListener('change', e => {
 });
 onSong((style, n) => {
   songs[style] = songAfter(n);
-  store.set('plop-songs', JSON.stringify({...songsFrom(store.get('plop-songs')), [style]: songs[style]}));
+  const all = {...songsFrom(store.get('plop-songs')), [style]: songs[style]};
+  if (store.set('plop-songs', JSON.stringify(all))) delete songs[style];  // a second tab may count on
   showSong();
 });
 
