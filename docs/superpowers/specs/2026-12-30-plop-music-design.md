@@ -1,6 +1,6 @@
 # Plop: music and the sound sheet
 
-Status: waiting for the owner's approval. Written 2026-12-30.
+Status: approved by the owner. Written 2026-12-30.
 Adds to `2026-12-30-plop-sounds-design.md` and replaces its section “In the menu”. **(call)** marks decisions the owner
 did not make.
 
@@ -47,9 +47,20 @@ Plop has pops but no music. It should have happy, kawaii music: cute, bubbly and
 - The transition is the one from Override: over about two bars the old song gets quieter and duller, and the new one
   starts on the beat.
 - Choosing another style changes at once, with a short fade.
-- Music is independent of rounds: it goes on through a loss, a new round and open sheets **(call)**.
+- Otherwise the music is independent of rounds: it goes on through a loss, a new round and open sheets **(call)**.
 - Each style remembers its next number, so opening the game does not always start with the same song. After 1000 songs it
   starts over **(call)**.
+
+## Holding its breath
+
+- While a slime is above the line and its 4 seconds run, the music turns dull and quiet, so that the warning pops stand
+  out. It starts together with the first warning, after half a second, so a slime that just passes changes nothing
+  **(call)**.
+- When the danger is over, the music opens up again within about half a second, with a little run of bells in the key of
+  the song. No second run within 10 seconds, so a slime rocking on the line does not set off one after the other
+  **(call)**.
+- When the round is lost, the music stays muffled until the next round starts, then opens up without the bells.
+- The song itself goes on underneath: same tempo, same notes, no restart. A change of song waits until the danger is over.
 
 ## The sound sheet
 
@@ -101,6 +112,7 @@ Only what a player would notice, and the whole suite stays under 15 s:
 
 - Songs have only valid notes, bass and melody stay in their range, and neighbouring songs differ in melody and chords.
 - The change comes after 5 minutes, at the end of a section, and to the next number of the same style.
+- The music is muffled only while there is danger or a round is lost, and always opens up again.
 - The switches and volumes of music and pops do not affect each other, and are remembered.
 - No instrument on the “out for good” list is used.
 - All files are stored for offline play.
@@ -111,7 +123,7 @@ is on an iPhone, only the owner and the family can tell.
 
 ## Not now
 
-Music that reacts to the round (for example when it gets tight), a skip button, favourites, a style per theme, real
+Music that gets livelier as the pile nears the line (see `ROADMAP.md`), a skip button, favourites, a style per theme, real
 recordings.
 
 ## Order

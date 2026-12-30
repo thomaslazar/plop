@@ -2,10 +2,10 @@
 
 What comes after the first version of Plop. Each item gets its own spec, plan and branch.
 
-- **Music.** Reuse the music system from Override, which is being rebuilt there on
-  `feat/music-revamp`, with a dedicated happy, bubbly style for Plop. Waits for that rebuild.
-  The first version ships with sound effects only.
-  Music gets its own on/off switch and volume slider in the menu, separate from the sound effects.
+- **Livelier music in a tight spot.** The closer the pile gets to the line, the busier the same song: more shaker, more
+  little runs, slightly faster (about 5 %, Candy pop 10 %, Bubble tea not at all), and back again slowly. Nervous, but
+  still cute. A pile can stay near the line for minutes, so it must not tire. Only if the family misses it once they have
+  played with the music.
 - **Levels.** Procedurally generated levels next to the endless game, if we find a system that is
   actually fun.
 - **Comic “PLOP!”.** When the two biggest slimes vanish, a comic-book sound word bursts out at that
