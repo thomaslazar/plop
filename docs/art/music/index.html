@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- The music as it was picked by ear: the reference for src/music/, on purpose with its own copy of the modules as they
+  were then. In the game the chord toys take turns from song to song; here a style keeps one until another is chosen.
+  Run `python3 -m http.server 8090` in the root of the repository, then open /docs/art/music/index.html. -->
+<html lang="en"><head><meta charset="utf-8"><title>Plop music</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:'Baloo 2';src:url(../../../fonts/baloo2.woff2);font-weight:600 800}
+:root{color-scheme:light;--ink:#5a1740;--pink:#ffc2dc;--hot:#e0327f;--card:#fff}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--pink);color:var(--ink);font:600 17px/1.45 'Baloo 2',system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:auto;padding:20px 16px 40px}h1{font-size:46px;line-height:1.05;margin:0 0 6px;font-weight:800}h2{font-size:24px;line-height:1.15;margin:0;font-weight:800}h3{font-size:17px;line-height:1.15;margin:12px 0 0;font-weight:800}p{margin:0 0 10px}
+section{background:var(--card);border-radius:28px;padding:16px;margin-top:14px}
+button{font:700 16px/1.15 'Baloo 2',system-ui,sans-serif;color:var(--ink);background:#ffe3ef;border:0;border-radius:18px;min-height:48px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true],.go{background:var(--hot);color:#fff}
+#band{margin-top:14px}.player{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px;align-items:center;padding:4px 0}.player i{width:20px;height:20px;border-radius:50%;background:var(--hot);opacity:.12}.player b,.player small{display:block;line-height:1.15}.player small{font-size:14px}.player button{font-size:15px;min-height:44px;padding:6px 11px}.mute b{text-decoration:line-through}.mute>div{opacity:.65}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.head{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center}svg{display:block;width:84px;transform-origin:50% 100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row .song{flex:1 1 90px}
+label{display:flex;gap:12px;align-items:center;margin-top:12px}input{flex:1;height:44px;accent-color:var(--hot)}
+#now{min-height:1.5em;margin:0}.on{outline:4px solid var(--hot)}
+#bar .row{flex-wrap:nowrap;gap:6px;margin-top:6px}#bar button{flex:1 1 auto;padding:8px 6px;font-size:15px}#bar label{margin-top:2px}#bar{padding:10px 14px 4px;position:sticky;bottom:8px;box-shadow:0 6px 24px #a01d5a40}
+</style></head><body><main>
+<h1>Plop music</h1><p>Three kinds of sweet. Turn your ringer on and tap a song. Its instruments then appear under it and light up as they play.</p>
+<section><h2>Pick the chords</h2><p>Switch between these while a song plays.</p><div class="row"><button data-stab="tines">Soft keys</button><button data-stab="shine">Bright keys</button><button data-stab="uke">Ukulele</button></div></section>
+<div id="styles"></div>
+<section><h2>Your favourites</h2><p id="likes" aria-live="polite">None yet. Tap “Like” while a song plays.</p><button id="copy">Copy my favourites</button></section>
+<section id="bar"><p id="now" aria-live="polite">Nothing is playing.</p>
+<div class="row"><button id="stop">Stop</button><button id="chorus">Chorus</button><button id="like">Like</button><button id="pops" aria-pressed="false">Game sounds</button></div>
+<label for="vol">Volume <input id="vol" type="range" min="0" max="100" value="70"></label></section>
+</main><script type="module">
+import {compose, events} from './src/compose.js';
+import {choice, stabOf, padOf} from './src/instruments.js';
+import * as player from './src/audio.js';
+import * as fx from '../../../src/sound.js';
+const $ = id => document.getElementById(id), SONGS = 6;
+const STYLES = {
+  toybox: ['Toy box', 'A little toy band that hops along: music box, toy piano, bells and soft keys.', '#ff8fb8'],
+  candy: ['Candy pop', 'Fast, shiny and far too much sugar: bells, bright keys and a beat to jump to.', '#ffc62e'],
+  tea: ['Bubble tea', 'Slow and cuddly, for long rounds: kalimba, soft keys and finger snaps.', '#66cfa8'],
+};
+// role: [what it does, the events it plays, its instrument in a song]
+const ROLES = {
+  lead: ['the melody', ['lead', 'soft'], s => s.lead], high: ['sparkle on top', ['lead2', 'chime', 'gliss'], () => 'bells'], stab: ['chords', ['stab'], s => stabOf(s.style)],
+  arp: ['little runs', ['arp'], s => s.patch.arp], pad: ['background', ['pad'], padOf], bass: ['low notes', ['bass'], () => 'round'], kick: ['beat', ['kick'], () => 'kick'],
+  snare: ['beat', ['snare'], s => s.kit.snare], hat: ['beat', ['hat', 'open'], s => s.kit.hat], metal: ['beat', ['metal'], () => 'wood'],
+};
+const NAMES = {musicbox: 'Music box', toypiano: 'Toy piano', bells: 'Bells', kalimba: 'Kalimba', marimba: 'Marimba', bubble: 'Bubble blips', tines: 'Soft keys', felt: 'Felt piano', shine: 'Bright keys', uke: 'Ukulele', warm: 'Warm synth', glass: 'Glassy synth', round: 'Round bass', kick: 'Bass drum', snap: 'Finger snaps', brush: 'Brushed snare', clap: 'Claps', sweet: 'Snare drum', shaker: 'Shaker', soft: 'Hi-hat', wood: 'Wood block'};
+const off = new Set(); let alone = null, band = [];   // off: 'role:instrument', so a silenced one stays silent in every song
+const slime = c => `<svg viewBox="0 0 100 84" aria-hidden="true"><path d="M6 66C6 26 24 6 50 6s44 20 44 60c0 12-8 15-44 15S6 78 6 66Z" fill="${c}"/><ellipse cx="33" cy="25" rx="11" ry="6" fill="#fff" opacity=".7" transform="rotate(-28 33 25)"/><g fill="none" stroke="#5a1740" stroke-width="4" stroke-linecap="round"><path d="M27 48q6-8 12 0M61 48q6-8 12 0M42 55q8 9 16 0"/></g><circle cx="22" cy="58" r="6" fill="#fff" opacity=".5"/><circle cx="78" cy="58" r="6" fill="#fff" opacity=".5"/></svg>`;
+$('styles').innerHTML = Object.entries(STYLES).map(([id, [name, text, c]]) => `<section id="s-${id}"><div class="head">${slime(c)}<div><h2>${name}</h2><p>${text}</p></div></div><div class="row">${Array.from({length: SONGS}, (_, i) => `<button class="song" data-style="${id}" data-n="${i + 1}" aria-pressed="false">Song ${i + 1}</button>`).join('')}</div></section>`).join('');
+let song = null, likes = []; try { likes = JSON.parse(localStorage.getItem('plop-music-likes')) ?? []; } catch {}
+const title = s => `${STYLES[s.style][0]}, song ${s.seed}`;
+const vol = () => player.setVolume(($('vol').value / 100) ** 2);
+for (const ev of ['pointerup', 'touchend', 'keydown', 'pointerdown']) addEventListener(ev, e => { player.unlock(e); fx.unlock(e); }, {capture: true, passive: true});
+const hide = () => { player.setHidden(document.hidden); fx.setHidden(document.hidden); };
+document.addEventListener('visibilitychange', hide); addEventListener('pageshow', hide);
+function play(style, n, from = 0) { song = compose(style, n); song.id = `${style}:${n}:${from}`; vol(); player.playSong(song, true, from); show(); chords(); if (!from || !$('band')) seat(); }
+function chords() { for (const b of document.querySelectorAll('[data-stab]')) b.setAttribute('aria-pressed', String(b.dataset.stab === stabOf(song?.style ?? 'toybox'))); }
+function seat() {   // the band of the song, under its buttons
+  $('band')?.remove(); if (!song) return;
+  const used = new Set(); for (let b = 0; b < song.bars; b++) for (const e of events(song, b)) used.add(e.i);
+  band = Object.entries(ROLES).filter(([, [, list]]) => list.some(i => used.has(i))).map(([role, [job, list, of]]) => ({key: `${role}:${of(song)}`, name: NAMES[of(song)], job, list}));
+  if (alone && !band.some(x => x.key === alone)) alone = null;
+  $('s-' + song.style).insertAdjacentHTML('beforeend', `<div id="band">${band.map(x => `<div class="player" data-key="${x.key}"><i></i><div><b>${x.name}</b><small>${x.job}</small></div><button data-alone="${x.key}" aria-label="Only ${x.name}, ${x.job}">Only this</button><button data-off="${x.key}" aria-label="Silence ${x.name}, ${x.job}">Off</button></div>`).join('')}</div>`);
+  mix();
+}
+function mix() {
+  player.muted.clear();
+  for (const x of band) { const quiet = alone ? x.key !== alone : off.has(x.key); if (quiet) for (const i of x.list) player.muted.add(i); }
+  for (const x of band) { const row = document.querySelector(`[data-key="${x.key}"]`); row?.classList.toggle('mute', alone ? x.key !== alone : off.has(x.key)); row?.querySelector('[data-off]').setAttribute('aria-pressed', String(off.has(x.key))); row?.querySelector('[data-alone]').setAttribute('aria-pressed', String(alone === x.key)); }
+}
+const called = k => { const [role, id] = k.split(':'); return `${NAMES[id]} (${ROLES[role][0]})`; };
+function show() {
+  for (const b of document.querySelectorAll('.song')) b.setAttribute('aria-pressed', String(!!song && b.dataset.style === song.style && +b.dataset.n === song.seed));
+  for (const id in STYLES) $('s-' + id).classList.toggle('on', song?.style === id);
+  $('like').setAttribute('aria-pressed', String(!!song && likes.includes(title(song))));
+  if (likes.length) $('likes').textContent = likes.join('; ') + '.'; else $('likes').textContent = 'None yet. Tap “Like” while a song plays.';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.style) play(b.dataset.style, +b.dataset.n);
+  if (b.dataset.off) { const k = b.dataset.off; off.has(k) ? off.delete(k) : off.add(k); mix(); }
+  if (b.dataset.stab) { const was = `stab:${stabOf(song?.style ?? 'toybox')}`, is = `stab:${b.dataset.stab}`; choice.stab = b.dataset.stab; if (off.delete(was)) off.add(is); if (alone === was) alone = is; chords(); seat(); }
+  if (b.dataset.alone) { alone = alone === b.dataset.alone ? null : b.dataset.alone; mix(); }
+});
+$('stop').onclick = () => { player.stopSong(); song = null; show(); seat(); };
+$('chorus').onclick = () => { if (!song) return; let bar = 0; for (const X of song.sections) { if (X.on.lead) break; bar += X.bars; } play(song.style, song.seed, Math.max(0, bar - 1) * 16); };
+$('like').onclick = () => { if (!song) return; const t = title(song); likes = likes.includes(t) ? likes.filter(x => x !== t) : [...likes, t]; try { localStorage.setItem('plop-music-likes', JSON.stringify(likes)); } catch {} show(); };
+$('copy').onclick = async () => { const quiet = [...off].map(called); try { await navigator.clipboard.writeText(`Chords: ${choice.stab ? NAMES[choice.stab] : 'as they come'}. Favourites: ${likes.join('; ') || 'none'}. Silenced: ${quiet.join(', ') || 'nothing'}.`); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Please copy the text above'; } setTimeout(() => { $('copy').textContent = 'Copy my favourites'; }, 2000); };
+$('vol').oninput = vol;
+// a made-up round: landings, merges, sometimes a chain, now and then the big plop
+let round = 0; const later = (ms, ...a) => setTimeout(() => round && fx.sound(...a), ms);
+function turn() { later(0, 'land', Math.random()); if (Math.random() < .7) { const s = 2 + Math.floor(Math.random() ** 2 * 7), n = 1 + Math.floor(Math.random() * 2.4); for (let k = 0; k < n; k++) later(300 + 420 * k, 'merge', Math.min(10, s + k)); } if (Math.random() < .05) later(1300, 'plop'); round = setTimeout(turn, 900 + Math.random() * 1300); }
+$('pops').onclick = () => { const go = !round; $('pops').setAttribute('aria-pressed', String(go)); if (go) { fx.setSound(true, 70); turn(); } else { clearTimeout(round); round = 0; } };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+(function frame() {
+  const p = player.position();
+  if (p.state === 'play') { $('now').textContent = `${title(p.song)}: ${p.section.name}`; if (!still.matches) { const x = p.step % 4 / 4, k = Math.sin(Math.PI * x) * .09; document.querySelector(`#s-${p.song.style} svg`).style.transform = `scale(${1 - k * .6},${1 + k})`; } }
+  else $('now').textContent = p.state === 'load' && song ? 'Getting the band ready …' : 'Nothing is playing.';
+  const t = player.clock();   // who sounds right now
+  while (player.struck.length && player.struck[0][1] < t - 3) player.struck.shift();
+  for (const x of band) { let glow = 0; for (const [i, at, len] of player.struck) if (at <= t && x.list.includes(i)) glow = Math.max(glow, t < at + len ? 1 : 1 - (t - at - len) / .25); const dot = document.querySelector(`[data-key="${x.key}"] i`); if (dot) dot.style.opacity = p.state === 'play' ? Math.max(.12, glow) : .12; }
+  requestAnimationFrame(frame);
+})();
+chords(); show();
+</script></body></html>

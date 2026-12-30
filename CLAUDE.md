@@ -13,6 +13,8 @@ Read before changing behaviour:
   planned file layout. Where other notes and the spec disagree, the spec wins.
 - `docs/superpowers/specs/2026-12-29-plop-styles-themes-design.md`: styles, themes, screen and menu.
 - `docs/superpowers/specs/2026-12-30-plop-sounds-design.md`: the sounds. It replaces “Sound” in the first spec.
+- `docs/superpowers/specs/2026-12-30-plop-music-design.md`: the music and the sound sheet.
+- `docs/music.md`: how the music is made, how to add to it, and what the owner does not want to hear again.
 - `docs/superpowers/plans/`: implementation plans.
 - `CONTRIBUTING.md`: code, copy and commit conventions. Follow them.
 
@@ -128,6 +130,13 @@ Read before changing behaviour:
     given in dB for the loudest 50 ms above 350 Hz of a clip, about what the speaker of a phone gives.
 - `sounds/pops.wav`: nine pops one after the other, mono, 16 bit, 44100 Hz. Their lengths are `CLIPS` in `src/sound.js`:
   change both. What comes from others is listed in `CREDITS.md`.
+- `src/music/`: the songs and their instruments, described in `docs/music.md`. They know nothing of the game, and the
+  game does not play them yet.
+  - `compose(style, n)` is pure and always gives the same song. The owner picked the songs by ear: another order of the
+    random draws in `compose.js` or `melody.js`, or a changed list, changes them.
+  - `notes.js` is also the worker that computes the notes, so its address is relative to `import.meta.url`. `notesOf` has
+    to know every note that `events` can give, or `instruments.js` throws.
+  - No file there may contain the names of the two buzzing wave forms; a test looks for them.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
@@ -171,11 +180,13 @@ Read before changing behaviour:
   (contrast), `layout` (the screen on every phone), `styles` (every style in every theme on every phone), `body` (one
   slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing
   through a pile), `sleep` (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and
-  lose clocks), `sound` (with a stand-in for Web Audio), `save`. `shape.mjs` holds the shared helpers. Keep slow tests
+  lose clocks), `sound` (with a stand-in for Web Audio), `music` (songs and
+  their notes), `save`. `shape.mjs` holds the shared helpers. Keep slow tests
   spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the
-  slimes, `art/ui-mockup.html` for the styles, menu and end of a round, `art/sounds.html` for the sounds (run
-  `python3 -m http.server 8090` in the root of the repository, then open `/docs/art/sounds.html`).
+  slimes, `art/ui-mockup.html` for the styles, menu and end of a round, `art/sounds.html` for the sounds and
+  `art/music/index.html` for the music, with its own copy of the modules (run `python3 -m http.server 8090` in the root of
+  the repository, then open `/docs/art/sounds.html` or `/docs/art/music/index.html`).
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
   `tools/plays.mjs`: play log report.
 - `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `CREDITS.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).

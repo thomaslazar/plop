@@ -5,6 +5,8 @@
 const CACHE = 'plop-dev';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lang/en.json',
   'src/aim.js', 'src/body.js', 'src/core.js', 'src/draw.js', 'src/lang.js', 'src/loop.js', 'src/merge.js',
+  'src/music/compose.js', 'src/music/drums.js', 'src/music/instruments.js', 'src/music/melody.js',
+  'src/music/notes.js', 'src/music/rng.js', 'src/music/toys.js',
   'src/plays.js', 'src/scene.js', 'src/sound.js', 'src/speed.js', 'src/styles/cat.js', 'src/styles/clouds.js',
   'src/styles/diary.js', 'src/styles/goo.js', 'src/styles/index.js', 'src/styles/sweets.js',
   'src/styles/window.js', 'src/themes.js', 'src/ui.js',
