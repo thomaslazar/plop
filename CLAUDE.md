@@ -123,7 +123,8 @@ Read before changing behaviour:
   more than `level`. `warner()` says when `warn` is due. The random choices have a seed of their own.
   - `unlock(event)` belongs in every gesture, `setHidden` in every change of visibility: iOS leaves contexts stopped or
     silent, and only a gesture can build a new one. Everything is silent, and nothing throws, without Web Audio or clips.
-  - The output is a gain (volume and fades) and a limiter, whose `knee` has to stay 0, or loud moments clip. Loudness is
+  - `quiet()` ends all that sounds or is still to come, as do switching off and hiding; a sound right after it is heard.
+  - The output is a gain (the volume) and a limiter, whose `knee` has to stay 0, or loud moments clip. Loudness is
     given in dB for the loudest 50 ms above 350 Hz of a clip, about what the speaker of a phone gives.
 - `sounds/pops.wav`: nine pops one after the other, mono, 16 bit, 44100 Hz. Their lengths are `CLIPS` in `src/sound.js`:
   change both. What comes from others is listed in `CREDITS.md`.

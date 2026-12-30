@@ -6,7 +6,7 @@ import {random} from './shape.mjs';
 
 const file = readFileSync(new URL('../sounds/pops.wav', import.meta.url));
 globalThis.fetch = async () => new Response(file);  // before the import, which loads the clips
-const {EVENTS, force, warner, unlock, setHidden, setSound, sound} = await import('../src/sound.js');
+const {EVENTS, force, warner, unlock, setHidden, setSound, quiet, sound} = await import('../src/sound.js');
 await new Promise(done => setTimeout(done, 50));
 
 // What an event asks for: [clips, dB, options] each.
@@ -54,22 +54,26 @@ test('without Web Audio nothing plays and nothing breaks', () => {
   setSound(true, 70);
   unlock({type: 'click'});
   sound('merge', 5);
+  quiet();
   setHidden(true);
   setHidden(false);
   setSound(false, 0);
 });
 
-test('plays from the first tap on, but not while switched off or hidden, and thins out landings', () => {
+test('plays from the first tap on, but not while switched off or hidden, and thins out landings', async () => {
+  const sources = [];
   let started = 0, samples = 0, now = 0;
   const param = () => ({value: 0, setTargetAtTime() {}});
-  const node = extra => ({connect: to => to, ...extra});
+  const node = extra => ({connect(to) { return this.to = to; }, disconnect() { this.to = null; }, ...extra});
+  const heard = n => n === 'speaker' || !!n?.to && heard(n.to);
   globalThis.AudioContext = class {
     state = 'suspended';
+    destination = 'speaker';
     get currentTime() { return now; }
     createGain() { return node({gain: param()}); }
     createDynamicsCompressor() { return node({threshold: param(), knee: param(), ratio: param(), attack: param(), release: param()}); }
     createBiquadFilter() { return node({frequency: param(), Q: param()}); }
-    createBufferSource() { return node({playbackRate: param(), start() { started++; }}); }
+    createBufferSource() { return node({playbackRate: param(), start() { started++; sources.push(this); }}); }
     createBuffer(_, n) { samples += n; return {getChannelData: () => new Float32Array(n)}; }
     async resume() { this.state = 'running'; }
     async suspend() { this.state = 'suspended'; }
@@ -92,4 +96,14 @@ test('plays from the first tap on, but not while switched off or hidden, and thi
   assert.equal(lands(), 0);
   now = 0.2;
   assert.equal(lands(), 3);
+
+  // What is still to come of a long sound is gone, and a new one right after it is not.
+  for (const stop of [quiet, () => { setSound(false, 70); setSound(true, 70); }, () => { setHidden(true); setHidden(false); }]) {
+    sources.length = 0;
+    sound('over');
+    stop();
+    sound('merge', 5);
+    await new Promise(done => setTimeout(done, 150));
+    assert.deepEqual(sources.map(heard), [...Array(9).fill(false), true, true]);
+  }
 });

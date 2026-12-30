@@ -11,7 +11,7 @@ const SLOW = 600, FAST = 1540;          // speeds of landings: just let go right
 const WAIT = 0.5, AGAIN = 0.65;         // seconds over the line until the warning, and until the next one
 const LANDS = 3, WITHIN = 0.1;          // at most so many landings in so many seconds
 const FULL = 2.4 / 10 ** (0.6 * 5.5 / 20);  // gain at full volume: 2.4, less the 3.3 dB that the limiter adds by itself
-const FADE = 0.06;                      // seconds to fade out before suspending: a hard stop squeaks on iOS
+const FADE = 0.05;                      // seconds to fade out: a hard stop clicks, and squeaks on iOS
 const RESUME = 500;                     // ms that a context may take to come back
 
 const between = (a, b, x) => a * (b / a) ** x;  // even steps in pitch
@@ -67,8 +67,9 @@ export function warner() {
 }
 
 let clips = null;                       // {x, db} each: samples and loudness
-let ctx = null, out = null, buffers = null;
-let on = true, volume = 70, hidden = false, level = 0;  // level: what the gain is heading for
+let ctx = null, buffers = null;
+let bus = null, out = null;             // sounds go into bus, which quiet replaces, and on into out, the volume
+let on = true, volume = 70, hidden = false;
 let nap = 0, asleep = false, asked = 0;  // the timer of the suspend, whether it was called, and when a resume was
 let stuck = false, back = false;        // a context that did not resume; an iOS tab that was left
 let drawn = 0, lands = [];              // random numbers used; the times of the last landings
@@ -119,7 +120,7 @@ function build() {
   if (nav?.audioSession) try { nav.audioSession.type = 'ambient'; } catch {}
   ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
   out = ctx.createGain();
-  out.gain.value = level = 0;
+  out.gain.value = gain();
   const limit = ctx.createDynamicsCompressor();
   limit.threshold.value = -6;
   limit.knee.value = 0;                 // the default of 30 lets loud moments through, and they clip
@@ -127,16 +128,30 @@ function build() {
   limit.attack.value = 0.002;
   limit.release.value = 0.12;
   out.connect(limit).connect(ctx.destination);
-  ctx.onstatechange = () => { if (ctx.state === 'running' && !(on && !hidden)) wake(); };  // switched off meanwhile
+  renew();
+  ctx.onstatechange = () => {
+    if (ctx.state !== 'running') return;
+    stuck = false;
+    if (!on || hidden) wake();          // switched off meanwhile
+  };
   lands = [];                           // its clock starts at 0
   if (clips) fill();
 }
 
-// Up at once, or the first pop would lose its start.
-function fadeTo(v) {
-  if (v === level) return;
-  out.gain.setTargetAtTime(v, ctx.currentTime, v > level ? 0.002 : FADE / 5);
-  level = v;
+const gain = () => (volume / 100) ** 2 * FULL;
+
+function renew() {
+  bus = ctx.createGain();
+  bus.connect(out);
+}
+
+// Ends all that sounds or is still to come. What is played from now on is heard in full.
+export function quiet() {
+  if (!ctx) return;
+  const old = bus;
+  old.gain.setTargetAtTime(0, ctx.currentTime, FADE / 5);
+  setTimeout(() => old.disconnect(), FADE * 1000);
+  renew();
 }
 
 // Resumes or suspends, whatever is wanted now.
@@ -151,10 +166,9 @@ function wake() {
       c.resume().catch(() => {});
       setTimeout(() => { if (c === ctx && on && !hidden && c.state !== 'running') stuck = true; }, RESUME);
     }
-    fadeTo((volume / 100) ** 2 * FULL);
-  } else if (c.state === 'running') {
-    fadeTo(0);
-    nap = setTimeout(() => { asleep = true; c.suspend().catch(() => {}); }, FADE * 1000 + 40);
+  } else {
+    quiet();                            // at once and not in the timer, which a locked phone may never run
+    if (c.state === 'running') nap = setTimeout(() => { asleep = true; c.suspend().catch(() => {}); }, FADE * 1000 + 40);
   }
 }
 
@@ -184,6 +198,7 @@ export function setHidden(v) {
 export function setSound(v, loud) {
   on = !!v;
   volume = loud;
+  if (ctx) out.gain.setTargetAtTime(gain(), ctx.currentTime, 0.005);
   wake();
 }
 
@@ -191,18 +206,18 @@ function play(ids, db, {rate = 1, at = 0, dull = 0} = {}) {
   let i = Math.floor(random() * ids.length);
   if (ids.length > 1 && before[ids] === i) i = (i + 1) % ids.length;
   before[ids] = i;
-  const n = ids[i] - 1, source = ctx.createBufferSource(), gain = ctx.createGain();
+  const n = ids[i] - 1, source = ctx.createBufferSource(), own = ctx.createGain();
   source.buffer = buffers[n];
   source.playbackRate.value = rate * (0.96 + 0.08 * random());
-  gain.gain.value = 10 ** ((db - clips[n].db) / 20) * (0.9 + 0.2 * random());
+  own.gain.value = 10 ** ((db - clips[n].db) / 20) * (0.9 + 0.2 * random());
   if (dull) {
     const cut = ctx.createBiquadFilter();
     cut.type = 'lowpass';
     cut.frequency.value = dull;
     cut.Q.value = 0.5;
-    source.connect(cut).connect(gain);
-  } else source.connect(gain);
-  gain.connect(out);
+    source.connect(cut).connect(own);
+  } else source.connect(own);
+  own.connect(bus);
   source.start(ctx.currentTime + at);
 }
 
