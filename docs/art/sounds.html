@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<!-- The sounds of the game as they were picked by ear: the reference for the numbers in src/sound.js, on purpose without
+  using that file. Run `python3 -m http.server 8090` in the root of the repository, then open /docs/art/sounds.html. -->
+<html lang="en"><head><meta charset="utf-8"><title>Plop sounds</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:'Baloo 2';src:url(../../fonts/baloo2.woff2);font-weight:600 800}
+*{box-sizing:border-box}
+body{margin:0;background:#FFDCE8;color:#6A2445;font:600 17px/1.4 'Baloo 2',system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:20px 16px 40px}
+h1{font-size:44px;line-height:1.05;margin:0 0 4px;font-weight:800}h2{font-size:21px;line-height:1.2;margin:0;font-weight:800}
+p{margin:0 0 8px}section{background:#fff;border-radius:24px;padding:14px;margin-top:12px}
+button{font:700 16px/1.15 'Baloo 2',system-ui,sans-serif;color:inherit;background:#FFF1F5;border:0;border-radius:18px;min-width:52px;min-height:52px;padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #6A2445;outline-offset:2px}
+#sizes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+label{display:flex;gap:12px;align-items:center;font-weight:700}input{flex:1;height:44px;accent-color:#D6336C}
+</style></head><body><main>
+<h1>Plop sounds</h1>
+<p id="status">Loading the clips</p>
+<label>Volume <input id="volume" type="range" min="0" max="100" value="80"></label>
+<div id="rows"></div>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const RATE = 44100, LENGTHS = [2627, 3251, 3355, 3699, 10746, 8295, 2055, 3591, 3408];  // samples of pop 1 to 9
+const POP = [1, 2, 3, 4, 8, 9];
+const size = l => (l - 2) / 8;                       // 0 smallest merge, 1 biggest
+const between = (a, b, x) => a * (b / a) ** x;       // even steps in pitch
+// play(clips, loudness in dB, {rate: pitch and speed, at: seconds later, dull: cut above, in Hz}). It picks one of the
+// clips at random, never the same twice in a row.
+const ROWS = [
+  ['Letting go', 'Tiny pop', p => p([7, 1], -32, {rate: 1.3}), (go, t) => go(t)],
+  ['Landing', 'Dull pop: soft, medium, hard',
+    (p, f) => p(POP, -34 + 10 * f, {rate: 0.75 - 0.2 * f, dull: 700 + 1100 * f}),
+    (go, t) => [0.15, 0.5, 1].forEach((f, i) => go(t + i * 0.6, f))],
+  ['Merging', 'Double pop: three merges, small to big, or one size', (p, l) => {
+    p(POP, -19, {rate: between(1.6, 0.6, size(l))});
+    if (l > 6) p([6], -23, {rate: between(1, 0.6, size(l))});  // the big ones get a longer, deeper pop underneath
+    p(POP, -24, {rate: between(2, 0.85, size(l)), at: 0.085});
+  }, (go, t) => [2, 5, 9].forEach((l, i) => go(t + i * 0.8, l))],
+  ['Big plop', 'Popping spree', p => {
+    p([5], -15, {rate: 0.6}); p([6], -18, {rate: 0.5, at: 0.02});
+    let at = 0.2;
+    for (let i = 0; i < 14; i++) {
+      p(POP, -21 - i * 0.6, {rate: 0.9 * 1.06 ** i, at});
+      at += 0.05 + 0.006 * i * (0.6 + 0.8 * Math.random());
+    }
+  }, (go, t) => go(t)],
+  ['Over the line', 'Two small pops, repeated every 0.65 s', p => { p(POP, -31); p(POP, -32, {rate: 0.8, at: 0.13}); },
+    (go, t) => { for (let i = 0; i < 6; i++) go(t + i * 0.65); }],
+  ['Round lost', 'Pops running out', p => {
+    let at = 0;
+    for (let i = 0; i < 9; i++) { p(POP, -20 - i * 0.7, {rate: 1.5 * 0.88 ** i, at}); at += 0.07 * 1.22 ** i; }
+  }, (go, t) => go(t)],
+];
+$('rows').innerHTML = ROWS.map(([name, text], i) => `<section><h2>${name}</h2><p>${text}</p><button data-row="${i}">Play</button>${
+  name === 'Merging' ? `<div id="sizes">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map(l => `<button data-row="${i}" data-size="${l}" aria-label="Merge into size ${l}">${l}</button>`).join('')}</div>` : ''}</section>`).join('');
+
+// Loudness as a phone speaker gives it: the loudest 50 ms above 350 Hz.
+function loudness(x) {
+  const k = 1 - Math.exp(-2 * Math.PI * 350 / RATE), span = Math.min(2205, x.length), q = new Float32Array(x.length);
+  let low = 0, sum = 0, most = 1e-9;
+  for (let i = 0; i < x.length; i++) {
+    low += k * (x[i] - low); q[i] = (x[i] - low) ** 2;
+    sum += q[i]; if (i >= span) sum -= q[i - span]; if (sum > most) most = sum;
+  }
+  return 10 * Math.log10(most / span);
+}
+let samples, clips, ctx, master, bus;
+const level = () => { if (master) master.gain.value = (+$('volume').value / 100) ** 2 * 2.4 / 10 ** (0.6 * 5.5 / 20); };  // the limiter adds 3.3 dB by itself
+function build() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain(); level();
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -6; limit.knee.value = 0; limit.ratio.value = 12; limit.attack.value = 0.002; limit.release.value = 0.12;
+  master.connect(limit).connect(ctx.destination);
+  let from = 0;
+  clips = LENGTHS.map(n => {
+    const b = ctx.createBuffer(1, n, RATE), x = b.getChannelData(0);
+    for (let i = 0; i < n; i++) x[i] = samples[from + i] / 32768;
+    from += n;
+    return {b, db: loudness(x)};
+  });
+}
+const before = new Map();
+const player = t => (ids, db, {rate = 1, at = 0, dull = 0} = {}) => {
+  let i = Math.floor(Math.random() * ids.length);
+  const key = ids.join();
+  if (ids.length > 1 && before.get(key) === i) i = (i + 1) % ids.length;
+  before.set(key, i);
+  const {b, db: own} = clips[ids[i] - 1], s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = b; s.playbackRate.value = rate * (0.96 + 0.08 * Math.random());
+  g.gain.value = 10 ** ((db - own) / 20) * (0.9 + 0.2 * Math.random());
+  if (dull) {
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dull; f.Q.value = 0.5;
+    s.connect(f).connect(g);
+  } else s.connect(g);
+  g.connect(bus); s.start(t + at);
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !samples) return;
+  if (!ctx) build();
+  if (ctx.state !== 'running') ctx.resume();   // inside the tap, or Safari stays silent
+  bus?.disconnect();                           // a new sound ends the last one
+  bus = ctx.createGain(); bus.connect(master);
+  const [, , recipe, demo] = ROWS[b.dataset.row], go = (t, value) => recipe(player(t), value), t = ctx.currentTime + 0.05;
+  if (b.dataset.size) go(t, +b.dataset.size); else demo(go, t);
+});
+$('volume').addEventListener('input', level);
+try {
+  const answer = await fetch('../../sounds/pops.wav');
+  if (!answer.ok) throw Error(answer.status);
+  samples = new Int16Array(await answer.arrayBuffer(), 44);
+  $('status').textContent = 'Nine recorded pops, shaped in code. A tap plays a sound.';
+} catch { $('status').textContent = 'The clips did not load. Open this page through a server in the root of the repository.'; }
+</script></body></html>

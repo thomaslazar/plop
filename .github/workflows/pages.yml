@@ -35,7 +35,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html manifest.webmanifest icons lang fonts _site/
+          cp -r index.html manifest.webmanifest icons lang fonts sounds _site/
           cp -r src "_site/src-$GITHUB_SHA"
           sed -i "s#src=\"src/#src=\"src-$GITHUB_SHA/#" _site/index.html
           grep -q "src-$GITHUB_SHA/ui.js" _site/index.html

@@ -12,6 +12,7 @@ Read before changing behaviour:
 - `docs/superpowers/specs/2026-12-25-plop-design.md`: the game, soft bodies, look, sound, saving, languages, and the
   planned file layout. Where other notes and the spec disagree, the spec wins.
 - `docs/superpowers/specs/2026-12-29-plop-styles-themes-design.md`: styles, themes, screen and menu.
+- `docs/superpowers/specs/2026-12-30-plop-sounds-design.md`: the sounds. It replaces “Sound” in the first spec.
 - `docs/superpowers/plans/`: implementation plans.
 - `CONTRIBUTING.md`: code, copy and commit conventions. Follow them.
 
@@ -19,8 +20,8 @@ Read before changing behaviour:
 
 - Run: `python3 tools/serve.py [port]` (port 8082, listens on the home network, sends `Cache-Control: no-store` so
   phones, Safari included, always load fresh files). It serves only an allow-list: `index.html`, `style.css`,
-  `manifest.webmanifest`, `sw.js`, `src/`, `lang/`, `icons/`, `fonts/`, `art/` and `tools/*.html`; dot paths, Markdown
-  and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
+  `manifest.webmanifest`, `sw.js`, `src/`, `lang/`, `icons/`, `fonts/`, `art/`, `sounds/` and `tools/*.html`; dot paths,
+  Markdown and everything else get 404. Add a new site file or folder to the list in `tools/serve.py`. Avoid ports 8000,
   8080 and 8081, which the siblings use.
 - Play log report: `node tools/plays.mjs <file> [file ...]`, over logs downloaded from the menu.
 - Test: `node --test` (not `node --test tests/`). Takes about 8 s and has to stay under 15: one or two seeds per test,
@@ -117,6 +118,15 @@ Read before changing behaviour:
     differ in width, so with a `font` each digit of the score is an element of its own.
   - `window.js`: the cosy window (`cosy`, as `window` is taken). The hills and the house come only on pages with room for
     them. Plant and mug stand under the round corners of the jar and end above the row of sizes. “Menu” as in the goo.
+- `src/sound.js`: everything about sound; it knows nothing of the round. `EVENTS` holds the recipe of each event, pure:
+  change how it sounds there. `sound(event, value)` plays it: `land` takes `force(speed)`, `merge` the size 2 to 10, one
+  more than `level`. `warner()` says when `warn` is due. The random choices have a seed of their own.
+  - `unlock(event)` belongs in every gesture, `setHidden` in every change of visibility: iOS leaves contexts stopped or
+    silent, and only a gesture can build a new one. Everything is silent, and nothing throws, without Web Audio or clips.
+  - The output is a gain (volume and fades) and a limiter, whose `knee` has to stay 0, or loud moments clip. Loudness is
+    given in dB for the loudest 50 ms above 350 Hz of a clip, about what the speaker of a phone gives.
+- `sounds/pops.wav`: nine pops one after the other, mono, 16 bit, 44100 Hz. Their lengths are `CLIPS` in `src/sound.js`:
+  change both. What comes from others is listed in `CREDITS.md`.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
   A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
@@ -150,19 +160,20 @@ Read before changing behaviour:
   opaque, full-width fixed element there: nothing see-through, no gradient. Never use the status bar style
   `black-translucent`.
 - `sw.js`: offline play. Its `install` keeps one whole version, nothing else writes to the cache. The deployment
-  replaces `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `index.html`,
-  `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
+  replaces `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `sounds/`,
+  `index.html`, `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `themes`
   (contrast), `layout` (the screen on every phone), `styles` (every style in every theme on every phone), `body` (one
   slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing
   through a pile), `sleep` (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and
-  lose clocks), `save`. `shape.mjs` holds the shared helpers. Keep slow tests spread over the files, which run in
-  parallel.
+  lose clocks), `sound` (with a stand-in for Web Audio), `save`. `shape.mjs` holds the shared helpers. Keep slow tests
+  spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the
-  slimes, `art/ui-mockup.html` for the styles, menu and end of a round.
+  slimes, `art/ui-mockup.html` for the styles, menu and end of a round, `art/sounds.html` for the sounds (run
+  `python3 -m http.server 8090` in the root of the repository, then open `/docs/art/sounds.html`).
 - `tools/serve.py`: dev server. `tools/bench.mjs`: physics speed. `tools/shot.mjs`: screenshots.
   `tools/plays.mjs`: play log report.
-- `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
+- `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `CREDITS.md`, `LICENSE.md` (PolyForm Noncommercial 1.0.0).
 - `.github/pull_request_template.md`: change checklist.
 - The planned code layout is in the spec under "Files".
 

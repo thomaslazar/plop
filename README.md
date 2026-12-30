@@ -17,3 +17,5 @@ To run it locally: `python3 tools/serve.py`, then open <http://localhost:8082>.
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md). Free to play, study, modify and share for any
 noncommercial purpose. Commercial use is not permitted without the author’s permission.
+
+The recorded sounds and the fonts come from others and have their own licences: see [Credits](CREDITS.md).

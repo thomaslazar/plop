@@ -7,7 +7,7 @@ const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'
 
 test('everything the game loads is kept for offline play', () => {
   const list = read('sw.js').match(/SHELL = \[([^\]]*)\]/)[1].match(/'[^']+'/g).map(s => s.slice(1, -1));
-  const needed = ['src', 'lang'].flatMap(dir => readdirSync(new URL(`../${dir}`, import.meta.url), {recursive: true})
+  const needed = ['src', 'lang', 'sounds'].flatMap(dir => readdirSync(new URL(`../${dir}`, import.meta.url), {recursive: true})
     .filter(f => /\.\w+$/.test(f)).map(f => `${dir}/${f}`));
   needed.push(...[...read('index.html').matchAll(/(?:href|src)="([^":]+)"/g)].map(m => m[1]),
     ...[...read('style.css').matchAll(/url\(([^)]+)\)/g)].map(m => m[1]),

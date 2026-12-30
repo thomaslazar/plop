@@ -1,0 +1,220 @@
+// The sounds of the game, all made of nine recorded pops: the game calls sound(event, value). Silent without Web Audio or
+// clips. The numbers are those of docs/art/sounds.html, as picked by ear.
+
+import {roll} from './core.js';
+
+const RATE = 44100;
+const CLIPS = [2627, 3251, 3355, 3699, 10746, 8295, 2055, 3591, 3408];  // samples of pop 1 to 9 in sounds/pops.wav
+const POP = [1, 2, 3, 4, 8, 9];         // the short ones; 5 and 6 are long, 7 is tiny
+const SEED = 1;                         // of the choices made here, apart from those of the round
+const SLOW = 600, FAST = 1540;          // speeds of landings: just let go right above the pile, and down to the empty floor
+const WAIT = 0.5, AGAIN = 0.65;         // seconds over the line until the warning, and until the next one
+const LANDS = 3, WITHIN = 0.1;          // at most so many landings in so many seconds
+const FULL = 2.4 / 10 ** (0.6 * 5.5 / 20);  // gain at full volume: 2.4, less the 3.3 dB that the limiter adds by itself
+const FADE = 0.06;                      // seconds to fade out before suspending: a hard stop squeaks on iOS
+const RESUME = 500;                     // ms that a context may take to come back
+
+const between = (a, b, x) => a * (b / a) ** x;  // even steps in pitch
+
+// What each event sounds like: (play, value, random). Pure. play(clips, dB, {rate, at, dull}) picks one of the clips: rate
+// is its speed, at the seconds from now, dull cuts off what is above so many Hz.
+export const EVENTS = {
+  drop(play) { play([7, 1], -32, {rate: 1.3}); },
+  // f: how hard, 0 to 1, see force.
+  land(play, f) { play(POP, -34 + 10 * f, {rate: 0.75 - 0.2 * f, dull: 700 + 1100 * f}); },
+  // size: 2 to 10, one more than the new level in core.js.
+  merge(play, size) {
+    const s = (size - 2) / 8;
+    play(POP, -19, {rate: between(1.6, 0.6, s)});
+    if (size > 6) play([6], -23, {rate: between(1, 0.6, s)});
+    play(POP, -24, {rate: between(2, 0.85, s), at: 0.085});
+  },
+  plop(play, _, random) {
+    play([5], -15, {rate: 0.6});
+    play([6], -18, {rate: 0.5, at: 0.02});
+    let at = 0.2;
+    for (let i = 0; i < 14; i++) {
+      play(POP, -21 - 0.6 * i, {rate: 0.9 * 1.06 ** i, at});
+      at += 0.05 + 0.006 * i * (0.6 + 0.8 * random());
+    }
+  },
+  warn(play) {
+    play(POP, -31);
+    play(POP, -32, {rate: 0.8, at: 0.13});
+  },
+  over(play) {
+    let at = 0;
+    for (let i = 0; i < 9; i++) {
+      play(POP, -20 - 0.7 * i, {rate: 1.5 * 0.88 ** i, at});
+      at += 0.07 * 1.22 ** i;
+    }
+  },
+};
+
+// The speed of a `land` event of core.js as 0 to 1.
+export const force = speed => Math.min(1, Math.max(0, (speed - SLOW) / (FAST - SLOW)));
+
+// Returns warn(above, now): whether `warn` is due, with above telling if a slime is over the line and now in seconds.
+export function warner() {
+  let due = null;
+  return (above, now) => {
+    if (!above) { due = null; return false; }
+    due ??= now + WAIT;
+    if (now < due) return false;
+    due = now + AGAIN;
+    return true;
+  };
+}
+
+let clips = null;                       // {x, db} each: samples and loudness
+let ctx = null, out = null, buffers = null;
+let on = true, volume = 70, hidden = false, level = 0;  // level: what the gain is heading for
+let nap = 0, asleep = false, asked = 0;  // the timer of the suspend, whether it was called, and when a resume was
+let stuck = false, back = false;        // a context that did not resume; an iOS tab that was left
+let drawn = 0, lands = [];              // random numbers used; the times of the last landings
+const before = {};                      // which clip a group had last
+const nav = globalThis.navigator;
+const IOS = /iP(hone|ad|od)/.test(nav?.userAgent ?? '') || (nav?.platform === 'MacIntel' && nav.maxTouchPoints > 1);  // iPadOS says Mac
+
+const random = () => roll(SEED, drawn++);
+
+// Loudness as the speaker of a phone gives it: the loudest 50 ms above 350 Hz.
+function loudness(x) {
+  const k = 1 - Math.exp(-2 * Math.PI * 350 / RATE), span = Math.min(RATE / 20, x.length), q = new Float32Array(x.length);
+  let low = 0, sum = 0, most = 1e-9;
+  for (let i = 0; i < x.length; i++) {
+    low += k * (x[i] - low);
+    q[i] = (x[i] - low) ** 2;
+    sum += q[i];
+    if (i >= span) sum -= q[i - span];
+    most = Math.max(most, sum);
+  }
+  return 10 * Math.log10(most / span);
+}
+
+async function load() {
+  // no-cache: like the texts, the file keeps its name in a new version.
+  const answer = await fetch(new URL('../sounds/pops.wav', import.meta.url), {cache: 'no-cache'});
+  if (!answer.ok) return;
+  const samples = new Int16Array(await answer.arrayBuffer(), 44);
+  let from = 0;
+  clips = CLIPS.map(n => {
+    const x = Float32Array.from(samples.subarray(from, from += n), v => v / 32768);
+    return {x, db: loudness(x)};
+  });
+  if (ctx) fill();
+}
+load().catch(() => {});  // the game goes on in silence
+
+function fill() {
+  buffers = clips.map(({x}) => {
+    const b = ctx.createBuffer(1, x.length, RATE);
+    b.getChannelData(0).set(x);
+    return b;
+  });
+}
+
+function build() {
+  // iOS: respect the silent switch and let other apps play on.
+  if (nav?.audioSession) try { nav.audioSession.type = 'ambient'; } catch {}
+  ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+  out = ctx.createGain();
+  out.gain.value = level = 0;
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -6;
+  limit.knee.value = 0;                 // the default of 30 lets loud moments through, and they clip
+  limit.ratio.value = 12;
+  limit.attack.value = 0.002;
+  limit.release.value = 0.12;
+  out.connect(limit).connect(ctx.destination);
+  ctx.onstatechange = () => { if (ctx.state === 'running' && !(on && !hidden)) wake(); };  // switched off meanwhile
+  lands = [];                           // its clock starts at 0
+  if (clips) fill();
+}
+
+// Up at once, or the first pop would lose its start.
+function fadeTo(v) {
+  if (v === level) return;
+  out.gain.setTargetAtTime(v, ctx.currentTime, v > level ? 0.002 : FADE / 5);
+  level = v;
+}
+
+// Resumes or suspends, whatever is wanted now.
+function wake() {
+  if (!ctx) return;
+  const c = ctx;
+  clearTimeout(nap);
+  if (on && !hidden) {
+    if (c.state !== 'running' || asleep) {
+      asleep = false;
+      asked = performance.now();
+      c.resume().catch(() => {});
+      setTimeout(() => { if (c === ctx && on && !hidden && c.state !== 'running') stuck = true; }, RESUME);
+    }
+    fadeTo((volume / 100) ** 2 * FULL);
+  } else if (c.state === 'running') {
+    fadeTo(0);
+    nap = setTimeout(() => { asleep = true; c.suspend().catch(() => {}); }, FADE * 1000 + 40);
+  }
+}
+
+// From every gesture, before the sound it makes. After the phone was locked or the tab left, iOS can leave a context
+// stopped for good, or call it running while it stays silent: then the next gesture builds a new one. pointerdown does
+// not count as a gesture there. A gesture also means that the page is visible, which Safari does not always tell.
+export function unlock(event) {
+  hidden = !!globalThis.document?.hidden;
+  if (ctx && !hidden && ((stuck && ctx.state !== 'running') || back) && event?.type !== 'pointerdown') {
+    clearTimeout(nap);
+    ctx.onstatechange = null;
+    try { ctx.close().catch(() => {}); } catch {}
+    ctx = null;
+    asleep = back = stuck = false;
+  }
+  if (!ctx) try { build(); } catch { ctx = null; return; }
+  wake();
+}
+
+export function setHidden(v) {
+  if (v && ctx) back = IOS && !nav.standalone;  // from the home screen it comes back by itself
+  hidden = !!v;
+  wake();
+}
+
+// volume: 0 to 100.
+export function setSound(v, loud) {
+  on = !!v;
+  volume = loud;
+  wake();
+}
+
+function play(ids, db, {rate = 1, at = 0, dull = 0} = {}) {
+  let i = Math.floor(random() * ids.length);
+  if (ids.length > 1 && before[ids] === i) i = (i + 1) % ids.length;
+  before[ids] = i;
+  const n = ids[i] - 1, source = ctx.createBufferSource(), gain = ctx.createGain();
+  source.buffer = buffers[n];
+  source.playbackRate.value = rate * (0.96 + 0.08 * random());
+  gain.gain.value = 10 ** ((db - clips[n].db) / 20) * (0.9 + 0.2 * random());
+  if (dull) {
+    const cut = ctx.createBiquadFilter();
+    cut.type = 'lowpass';
+    cut.frequency.value = dull;
+    cut.Q.value = 0.5;
+    source.connect(cut).connect(gain);
+  } else source.connect(gain);
+  gain.connect(out);
+  source.start(ctx.currentTime + at);
+}
+
+// Plays an event of EVENTS now.
+export function sound(event, value) {
+  if (!ctx || !buffers || !on || hidden) return;
+  // The first sound may wait for the context to come up. Later ones would pile up and all sound at once.
+  if (ctx.state !== 'running' && performance.now() - asked > RESUME) return;
+  if (event === 'land') {
+    const now = ctx.currentTime;
+    if (lands.length === LANDS && now - lands[0] < WITHIN) return;
+    lands = [...lands, now].slice(-LANDS);
+  }
+  EVENTS[event](play, value, random);
+}

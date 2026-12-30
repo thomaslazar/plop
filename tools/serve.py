@@ -8,7 +8,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 SITE_FILES = {'index.html', 'style.css', 'manifest.webmanifest', 'sw.js'}
-SITE_DIRS = {'src', 'lang', 'icons', 'fonts', 'art'}  # a new site folder goes here
+SITE_DIRS = {'src', 'lang', 'icons', 'fonts', 'art', 'sounds'}  # a new site folder goes here
 
 def allowed(rel):
     parts = rel.split('/')
