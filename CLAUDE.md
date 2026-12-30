@@ -120,22 +120,28 @@ Read before changing behaviour:
     differ in width, so with a `font` each digit of the score is an element of its own.
   - `window.js`: the cosy window (`cosy`, as `window` is taken). The hills and the house come only on pages with room for
     them. Plant and mug stand under the round corners of the jar and end above the row of sizes. “Menu” as in the goo.
-- `src/sound.js`: everything about sound; it knows nothing of the round. `EVENTS` holds the recipe of each event, pure:
-  change how it sounds there. `sound(event, value)` plays it: `land` takes `force(speed)`, `merge` the size 2 to 10, one
+- `src/sound.js`: the pops and the one audio context; it knows nothing of the round. `EVENTS` holds the recipe of each
+  event, pure: change how it sounds there. `sound(event, value)` plays it: `land` takes `force(speed)`, `merge` the size 2 to 10, one
   more than `level`. `warner()` says when `warn` is due. The random choices have a seed of their own.
   - `unlock(event)` belongs in every gesture, `setHidden` in every change of visibility: iOS leaves contexts stopped or
     silent, and only a gesture can build a new one. Everything is silent, and nothing throws, without Web Audio or clips.
   - `quiet()` ends all that sounds or is still to come, as do switching off and hiding; a sound right after it is heard.
   - The output is a gain (the volume) and a limiter, whose `knee` has to stay 0, or loud moments clip. Loudness is
     given in dB for the loudest 50 ms above 350 Hz of a clip, about what the speaker of a phone gives.
+  - The music joins behind that limiter (`share`, `check`), so neither pushes the other down. The last stage for both
+    (`ROUND`) changes nothing up to 0.9 and bends the rest to stay below 1. The context sleeps only if neither wants it.
 - `sounds/pops.wav`: nine pops one after the other, mono, 16 bit, 44100 Hz. Their lengths are `CLIPS` in `src/sound.js`:
   change both. What comes from others is listed in `CREDITS.md`.
-- `src/music/`: the songs and their instruments, described in `docs/music.md`. They know nothing of the game, and the
-  game does not play them yet.
+- `src/music/`: the songs and their instruments, described in `docs/music.md`. They know nothing of the game, and
+  `src/ui.js` does not play them yet.
   - `compose(style, n)` is pure and always gives the same song. The owner picked the songs by ear: another order of the
     random draws in `compose.js` or `melody.js`, or a changed list, changes them.
   - `notes.js` is also the worker that computes the notes, so its address is relative to `import.meta.url`. `notesOf` has
-    to know every note that `events` can give, or `instruments.js` throws.
+    to know every note that `events` can give; one that is missing stays silent.
+  - `player.js` plays them: `setMusic`, `setStyle`, `onSong`, `hush`, `playing`. All care for iOS stays in `sound.js`,
+    which calls its `start` and `stop`. `LEVEL` is the loudness of all music: at the default volumes (music 50, pops 70)
+    every merge has to stay 6 dB above the loudest chorus.
+  - Whatever prepares a song gives way (`rest`) after a few ms of work, or the game drops frames.
   - No file there may contain the names of the two buzzing wave forms; a test looks for them.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
@@ -180,7 +186,7 @@ Read before changing behaviour:
   (contrast), `layout` (the screen on every phone), `styles` (every style in every theme on every phone), `body` (one
   slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing
   through a pile), `sleep` (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and
-  lose clocks), `sound` (with a stand-in for Web Audio), `music` (songs and
+  lose clocks), `sound` (pops and the player of the music, with a stand-in for Web Audio), `music` (songs and
   their notes), `save`. `shape.mjs` holds the shared helpers. Keep slow tests
   spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the

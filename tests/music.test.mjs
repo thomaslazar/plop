@@ -80,6 +80,25 @@ test('every note is ready before a song starts, however long it plays', () => {
   }
 });
 
+test('a worker that never answers is given up', async t => {
+  t.after(() => { delete globalThis.Worker; });
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {render} = await import('../src/music/notes.js?slow');  // a worker given up is given up for good
+  let ended = false;
+  globalThis.Worker = class {
+    postMessage() {}
+    terminate() { ended = true; }
+  };
+  let samples = null;
+  render(songs.tea[0], 8000).then(d => { samples = d; });
+  t.mock.timers.tick(60000);
+  for (let i = 0; i < 1000 && !samples; i++) {
+    await new Promise(done => setImmediate(done));
+    t.mock.timers.tick(1);
+  }
+  assert.ok(ended && samples?.size);
+});
+
 // Without a worker, as in Node, and with one that breaks.
 test('all notes of a song are computed, clean and not too loud', async t => {
   t.after(() => { delete globalThis.Worker; });

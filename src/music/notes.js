@@ -35,30 +35,39 @@ export function notesOf(song) {
   return [...found.values()];
 }
 
+const PATIENCE = 20000;     // ms until a worker that says nothing counts as broken
 let worker = null, failed = false, asked = 0;
-const waiting = new Map();  // {resolve, reject} by number of the request
+const waiting = new Map();  // {resolve, reject, timer} by number of the request
+
+function giveUp(error) {
+  failed = true;
+  worker.terminate();
+  for (const {reject, timer} of waiting.values()) {
+    clearTimeout(timer);
+    reject(error);
+  }
+  waiting.clear();
+}
 
 function ask(song, rate) {
   if (!worker) {
     worker = new Worker(new URL('./notes.js', import.meta.url), {type: 'module'});
     worker.onmessage = ({data: {id, samples}}) => {
-      waiting.get(id).resolve(samples);
+      const {resolve, timer} = waiting.get(id);
+      clearTimeout(timer);
+      resolve(samples);
       waiting.delete(id);
     };
-    worker.onerror = e => {
-      failed = true;
-      worker.terminate();
-      for (const {reject} of waiting.values()) reject(e);
-      waiting.clear();
-    };
+    worker.onerror = giveUp;
   }
   return new Promise((resolve, reject) => {
-    waiting.set(++asked, {resolve, reject});
+    const timer = setTimeout(() => giveUp(new Error('the worker does not answer')), PATIENCE);
+    waiting.set(++asked, {resolve, reject, timer});
     worker.postMessage({id: asked, song, rate});
   });
 }
 
-export const rest = () => new Promise(go => setTimeout(go));  // lets the page draw a frame
+export const rest = () => new Promise(go => setTimeout(go, 0));  // lets the page draw a frame
 
 // Map 'toy:midi' -> Float32Array.
 export async function render(song, rate) {

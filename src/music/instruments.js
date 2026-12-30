@@ -61,6 +61,7 @@ export function redirectable(param, value, ramp, between) {
 }
 
 const STEP = 4;    // ms of work before the page may draw a frame
+const BLOCK = 20000;  // samples of the room computed in one go
 const PIECES = 3;  // of the room: more would block less, but cost more while playing
 
 export async function prepare(ctx, song) {
@@ -78,8 +79,8 @@ export async function prepare(ctx, song) {
   for (let c = 0; c < 2; c++) {
     const d = new Float32Array(n);
     let y = 0;
-    await rest();
     for (let i = 0; i < n; i++) {
+      if (i % BLOCK === 0) await rest();
       const x = 1 - i / n;
       y += 0.5 * (r() * 2 - 1 - y);
       d[i] = y * x * x * x;
@@ -91,9 +92,12 @@ export async function prepare(ctx, song) {
   // get the level at which browsers play a whole one (`normalize`).
   const scale = 10 ** (-58 / 20) * 44100 / rate / Math.sqrt(power / (2 * n)), size = Math.ceil(n / PIECES), verb = [];
   for (let from = 0; from < n; from += size) {
-    await rest();
     const b = ctx.createBuffer(2, Math.min(size, n - from), rate), node = ctx.createConvolver();
-    room.forEach((d, c) => b.copyToChannel(d.subarray(from, from + size).map(x => x * scale), c));
+    for (let c = 0; c < 2; c++) {
+      await rest();
+      b.copyToChannel(room[c].subarray(from, from + size).map(x => x * scale), c);
+    }
+    await rest();
     node.normalize = false;
     node.buffer = b;
     verb.push({node, after: from / rate});
@@ -202,8 +206,10 @@ export function instruments(ctx, song, {hits, notes, verb, r}, out) {
   const unplug = (end, n) => over.push([end + 0.1, n]);  // or finished notes would go on costing
 
   const ring = (toy, t, m, len, v, to) => {
+    const buffer = notes.get(`${toy}:${m}`);
+    if (!buffer) return;  // or a source that never starts would break `close`
     const s = keep(ctx.createBufferSource()), g = gain(v), damp = DAMP[toy];
-    s.buffer = notes.get(`${toy}:${m}`);
+    s.buffer = buffer;
     const end = damp ? Math.min(s.buffer.duration, len + damp * 2) : s.buffer.duration;
     if (damp) g.gain.setTargetAtTime(0, t + len, damp / 4);
     chain(s, g, to);

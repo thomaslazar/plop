@@ -114,6 +114,7 @@ async function build(p, isKick, seed, rate) {
   };
   const hiss = c.createBuffer(1, n, rate), h = hiss.getChannelData(0), pre = gain(1), post = gain(1);
   for (let i = 0; i < n; i++) h[i] = r() * 2 - 1;
+  await rest();
 
   for (const [f0, f1, slide, v, hold, fade, attack = 0] of p.tones ?? []) {
     const o = c.createOscillator(), g = gain(0);

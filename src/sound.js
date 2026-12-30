@@ -11,6 +11,7 @@ const SLOW = 600, FAST = 1540;          // speeds of landings: just let go right
 const WAIT = 0.5, AGAIN = 0.65;         // seconds over the line until the warning, and until the next one
 const LANDS = 3, WITHIN = 0.1;          // at most so many landings in so many seconds
 const FULL = 2.4 / 10 ** (0.6 * 5.5 / 20);  // gain at full volume: 2.4, less the 3.3 dB that the limiter adds by itself
+const CLEAN = 0.9;                      // up to here the last stage changes nothing: the pops alone hardly get there
 const FADE = 0.05;                      // seconds to fade out: a hard stop clicks, and squeaks on iOS
 const RESUME = 500;                     // ms that a context may take to come back
 
@@ -68,7 +69,9 @@ export function warner() {
 let clips = null;                       // {x, db} each: samples and loudness
 let ctx = null, buffers = null;
 let bus = null, out = null;             // sounds go into bus, which quiet replaces, and on into out, the volume
+let end = null;                         // the last stage, for pops and music
 let on = true, volume = 70, hidden = false;
+let user = null, served = false;        // who else plays on the context, see share, and whether it may right now
 let nap = 0, asleep = false, asked = 0;  // the timer of the suspend, whether it was called, and when a resume was
 let stuck = false, back = false;        // a context that did not resume; an iOS tab that was left
 let drawn = 0, lands = [];              // random numbers used; the times of the last landings
@@ -126,16 +129,30 @@ function build() {
   limit.ratio.value = 12;
   limit.attack.value = 0.002;
   limit.release.value = 0.12;
-  out.connect(limit).connect(ctx.destination);
+  end = ctx.createGain();
+  end.gain.value = 0.5;
+  end.channelCount = 2;                 // a mix that flips between mono and stereo makes Firefox drop a few ms
+  end.channelCountMode = 'explicit';
+  const round = ctx.createWaveShaper();
+  round.curve = ROUND;
+  end.connect(round).connect(ctx.destination);
+  out.connect(limit).connect(end);
   renew();
   ctx.onstatechange = () => {
     if (ctx.state !== 'running') return;
     stuck = false;
-    if (!on || hidden) wake();          // switched off meanwhile
+    if (!needed()) wake();              // switched off meanwhile
   };
   lands = [];                           // its clock starts at 0
   if (clips) fill();
 }
+
+// Pops and music at full volume add up to almost twice full scale. This bends whatever is above CLEAN to stay below 1.
+// It looks at each sample alone, so unlike a limiter it lets neither push the other down. It takes in -2 to 2, halved.
+const ROUND = Float32Array.from({length: 4097}, (_, i) => {
+  const x = i / 1024 - 2, over = Math.abs(x) - CLEAN;
+  return over < 0 ? x : Math.sign(x) * (CLEAN + (1 - CLEAN) * Math.tanh(over / (1 - CLEAN)));
+});
 
 const gain = () => (volume / 100) ** 2 * FULL;
 
@@ -153,21 +170,41 @@ export function quiet() {
   renew();
 }
 
+const needed = () => !hidden && (on || !!user?.wants());
+
+// Lets the other one play or not. To `stop` it has FADE seconds.
+function serve(v) {
+  if (v === served) return;
+  served = v;
+  if (v) user.start(ctx, end);
+  else user.stop();
+}
+
+// The music plays on the same context, so that all the care for iOS is in this file, but past the limiter. user:
+// {wants(), start(ctx, to), stop()}, to being what it plays into. start comes for every new or woken context, stop
+// before it sleeps or is replaced, or once wants() is false.
+export function share(other) {
+  user = other;
+  wake();
+}
+export {wake as check};                 // wants() may have changed
+
 // Resumes or suspends, whatever is wanted now.
 function wake() {
   if (!ctx) return;
   const c = ctx;
   clearTimeout(nap);
-  if (on && !hidden) {
+  serve(!hidden && !!user?.wants());
+  if (!on || hidden) quiet();           // at once and not in the timer, which a locked phone may never run
+  if (needed()) {
     if (c.state !== 'running' || asleep) {
       asleep = false;
       asked = performance.now();
       c.resume().catch(() => {});
-      setTimeout(() => { if (c === ctx && on && !hidden && c.state !== 'running') stuck = true; }, RESUME);
+      setTimeout(() => { if (c === ctx && needed() && c.state !== 'running') stuck = true; }, RESUME);
     }
-  } else {
-    quiet();                            // at once and not in the timer, which a locked phone may never run
-    if (c.state === 'running') nap = setTimeout(() => { asleep = true; c.suspend().catch(() => {}); }, FADE * 1000 + 40);
+  } else if (c.state === 'running') {
+    nap = setTimeout(() => { asleep = true; c.suspend().catch(() => {}); }, FADE * 1000 + 40);
   }
 }
 
@@ -178,6 +215,7 @@ export function unlock(event) {
   hidden = !!globalThis.document?.hidden;
   if (ctx && !hidden && ((stuck && ctx.state !== 'running') || back) && event?.type !== 'pointerdown') {
     clearTimeout(nap);
+    serve(false);
     ctx.onstatechange = null;
     try { ctx.close().catch(() => {}); } catch {}
     ctx = null;

@@ -10,6 +10,7 @@ compose(style, n)  ->  song (plain data)
 events(song, bar)  ->  notes of one bar {i, s, len, n, v}
 prepare(ctx, song) ->  drum hits, toy notes and room, computed before the song starts
 instruments(...)   ->  one node graph per song: play, cut, leave, stay, bells, close
+player.js          ->  one song after the other: setMusic, setStyle, onSong, hush, playing
 ```
 
 | File in `src/music/` | Job |
@@ -21,6 +22,7 @@ instruments(...)   ->  one node graph per song: play, cut, leave, stay, bells, c
 | `notes.js` | which notes a song needs, and the worker that computes them |
 | `drums.js` | drum recipes, rendered to buffers |
 | `instruments.js` | levels, effects, and who plays what |
+| `player.js` | the scheduler, the change of songs, volume and `hush`. `src/sound.js` owns the audio context |
 
 ## What differs from Override
 
@@ -35,8 +37,10 @@ instruments(...)   ->  one node graph per song: play, cut, leave, stay, bells, c
 - **Notes come from a worker**, `notes.js` itself, made on first use. Without one the page computes them and gives way
   after every note. Nothing is cached: a song holds its notes, and they go with it.
 - **`notesOf` has to know every note** that `events` can give. Grace notes are thrown anew in each bar, so it asks for
-  all that could come (`every`). A note it misses has no buffer, and the player throws.
+  all that could come (`every`). A note it misses stays silent.
 - **The room comes in three pieces**, because one convolver of two seconds blocks the page for about 30 ms on the laptop.
+- **The next song** is prepared 30 s before its change. If it is not ready, or in danger (`hush`), the playing one stays
+  for another section.
 - **`bells(time)`** plays the run of bells for the end of a danger, in the key that sounds at that moment.
 
 ## What changes existing songs
