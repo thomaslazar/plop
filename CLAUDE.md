@@ -95,6 +95,14 @@ Read before changing behaviour:
   - `setTheme` before the first picture and at any time later. What is cached per level is found by the identity of the
     entries of `tones`, which are new with every theme: slimes on the way from one colour to another start from there.
   - The light of the glow themes is one more fill per slime (`shineAll`), under one clip per frame.
+- `src/ears.js`: cat ears, pure and only for the eye: pieces of the outline that `src/draw.js` paints. `paint` gets `cats`,
+  which tells from an id whether that slime has ears; `hand.cat` and the last argument of `show` do the same.
+  - `moveEars` folds each ear as far as it needs (`foldOf`) and skips slimes at rest among slimes at rest. New ears are
+    in their place at once. Only one ear of a slime looks for its place per picture, to save time: a full jar of ears
+    costs about 0.8 ms more per picture on the owner’s computer; keep it below 1.
+  - `withEars` puts them into an outline, `withOldEars` those of two merging slimes, which lie down in the first third of
+    the merge. The new ones wait flat until it is over. Highlight, bubbles, goo and halo use the bare outline.
+  - While any slime has ears, big slimes are painted first and small ones last.
 - `src/themes.js`: the four themes as data (`THEMES`, fields at the top of the file), `themeOf(id)`. Pure. No colour of
   a theme anywhere else, except the two page colours and `ink`, which are also in `style.css`: a small script in
   `index.html` sets `data-theme` before the first picture. `setTheme` in `src/ui.js` sets `ui` as CSS variables
@@ -194,8 +202,8 @@ Read before changing behaviour:
 - `sw.js`: offline play. Its `install` keeps one whole version, nothing else writes to the cache. The deployment
   replaces `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `sounds/`,
   `index.html`, `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
-- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `themes`
-  (contrast), `layout` (the screen on every phone), `styles` (every style in every theme on every phone), `body` (one
+- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `ears`
+  (clear of other slimes, at rest with the pile, no leaps in a merge, the choice of cats), `themes` (contrast), `layout` (the screen on every phone), `styles` (every style in every theme on every phone), `body` (one
   slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing
   through a pile), `sleep` (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and
   lose clocks), `sound` (pops and the player of the music, with a stand-in for Web Audio), `music` (songs and

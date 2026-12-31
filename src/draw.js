@@ -3,6 +3,7 @@
 // outline, and what is inside swings a little behind the skin.
 
 import {JAR, RADII, STEP, outline, threads, spawnY, landingY, startX, setSize} from './body.js';
+import {createEars, moveEars, withEars, withOldEars} from './ears.js';
 
 // Smallest to biggest: cyan, pink, yellow, violet, lime, red, blue, orange, mint, raspberry.
 const HUES = [190, 332, 47, 268, 80, 3, 216, 27, 158, 338];
@@ -240,7 +241,7 @@ export function createPainter(canvas, calm = false) {
   // Of the theme: `tones` has one entry per level, and the slimes hold these very arrays, so that what is made once per
   // level is found by them: light inside, halo, colours of the skin and the bright rim, goo.
   let theme, tones, light, halos, skins, rims, blends;
-  let world = null, insides = new Map(), strands = new Map(), byId, passed, gliding, reaches;
+  let world = null, insides = new Map(), strands = new Map(), heads = new Map(), byId, passed, gliding, reaches;
 
   // At any time; the next `paint` or `show` is all in the new colours.
   function setTheme(next) {
@@ -280,6 +281,9 @@ export function createPainter(canvas, calm = false) {
 
   // Two slimes have just started to merge; call it before the next `paint`. The joined one starts with both colours.
   function join(idA, idB) {
+    // The joined one also starts with the ears of both.
+    heads.set(idA, {...createEars(), old: [idA, idB].map(id => heads.get(id)?.ears)});
+    heads.delete(idB);
     const a = insides.get(idA), b = insides.get(idB);
     if (!a || !b) return insides.delete(idA);  // not painted yet
     a.old = [a, b].map(({tones, at}) => ({tones, m: at.slice(2)}));
@@ -289,15 +293,17 @@ export function createPainter(canvas, calm = false) {
   }
 
   // Paints everything, `steps` physics steps after the last time. `danger` is that of core.js, `time` the steps played,
-  // and floats are the points of merges as {x, y, points, age}. Returns whether something inside still moves.
-  function paint({world: now, hand, droplets, floats, danger, time}, steps) {
-    if (now !== world) { world = now; insides = new Map(); strands = new Map(); }
+  // and floats are the points of merges as {x, y, points, age}. `cats` tells from the id of a slime whether it has cat
+  // ears, `hand.cat` whether the hanging one has. Returns whether something inside, or an ear, still moves.
+  function paint({world: now, hand, droplets, floats, danger, time, cats}, steps) {
+    if (now !== world) { world = now; insides = new Map(); strands = new Map(); heads = new Map(); }
     if (!world.sticky) strands.clear();  // at once, without fading
     const {bodies} = world;
     byId = new Map(bodies.map(b => [b.id, b]));
     for (const id of insides.keys()) if (!byId.has(id)) insides.delete(id);
     let moving = false;
     for (const b of bodies) moving = follow(b, steps) || moving;
+    moving = prick(cats, steps) || moving;
     reaches = bodies.map(b => insides.get(b.id).far);
     const growing = spin(steps);
     passed = steps; gliding = false;
@@ -309,7 +315,8 @@ export function createPainter(canvas, calm = false) {
     if (theme.halo) shineAll(hand.level, hung);
     limit(danger.share, time);
     for (const t of strands.values()) web(t);
-    for (const b of bodies) slime(b);
+    // With ears the small ones come last, so that no ear covers them.
+    for (const b of heads.size ? [...bodies].sort((a, b) => b.r - a.r) : bodies) slime(b);
     for (const b of bodies) faces(b, danger.ids.includes(b.id));
     splash(droplets);
     hanging(hand, hung);
@@ -342,6 +349,17 @@ export function createPainter(canvas, calm = false) {
       tint(s, b.level);
     }
     return !s.still || !!s.from;
+  }
+  // Moves the ears of all slimes that have some, and returns whether one still moves.
+  function prick(cats, steps) {
+    for (const id of heads.keys()) if (!byId.has(id) || !cats?.(id)) heads.delete(id);
+    let moving = false;
+    if (cats) for (const b of world.bodies) {
+      if (!cats(b.id)) continue;
+      if (!heads.has(b.id)) heads.set(b.id, createEars());
+      moving = moveEars(heads.get(b.id), b, world.bodies, steps, calm) || moving;
+    }
+    return moving;
   }
   // The colours of a slime, which is on the way from those it had before for a while.
   function tint(s, level) {
@@ -430,7 +448,9 @@ export function createPainter(canvas, calm = false) {
 
   function slime(b) {
     const s = insides.get(b.id), p = outline(b), {merge: m} = b, {old, size} = sizes(b), [lx, ly] = offset(s, size);
-    goo(p, b.x + lx, b.y + ly, size, s.at.slice(2), s.tones, () => {
+    const head = heads.get(b.id);
+    const eared = head && (m ? head.old && withOldEars(p, m, old, head.old) : withEars(p, b.x, b.y, size, head.ears));
+    goo(eared?.outline ?? p, b.x + lx, b.y + ly, size, s.at.slice(2), s.tones, () => {
       // Each half of a pair keeps its own light at first.
       if (!s.old || !m) return;
       g.globalAlpha = 1 - smooth(m.t / 0.8);
@@ -442,6 +462,7 @@ export function createPainter(canvas, calm = false) {
       });
       g.globalAlpha = 1;
     });
+    insideEars(eared);
     if (!m) return wet(p, b.x, b.y, size, s.at, b.id, 1);
     // The old highlights go before the new one comes.
     const t = smooth(m.t / 0.6);
@@ -461,6 +482,13 @@ export function createPainter(canvas, calm = false) {
     skin(inset(p, 0.075 * r));
     g.strokeStyle = rims[known] ?? rimOf(own); g.lineWidth = 0.085 * r;
     g.stroke();
+  }
+
+  function insideEars(eared) {
+    if (!eared?.insides.length) return;
+    g.fillStyle = theme.fur.inner; g.globalAlpha = 0.85;
+    for (const p of eared.insides) { skin(p); g.fill(); }
+    g.globalAlpha = 1;
   }
 
   // Bubbles and the wet highlight, `most` being the furthest they look for the skin.
@@ -742,23 +770,25 @@ export function createPainter(canvas, calm = false) {
   }
 
   // A slime at rest that is not in the jar.
-  function single(level, x, y) {
+  function single(level, x, y, cat) {
     const r = RADII[level], p = round[level].map((v, i) => v + (i % 2 ? y : x));
-    goo(p, x, y, r, [r, 0, r], tones[level]);
+    const eared = cat ? withEars(p, x, y, r, createEars().ears) : null;
+    goo(eared?.outline ?? p, x, y, r, [r, 0, r], tones[level]);
+    insideEars(eared);
     wet(p, x, y, r, [0, 0, r, 0, r], level, 1);
     face(x, y, r, level);
   }
 
   // For a canvas of its own, `size` CSS pixels wide and high: nothing but one slime, `small` its radius there. The light
-  // around it needs HALO times that.
-  function show(level, size, ratio, small) {
+  // around it needs HALO times that. `cat`: with cat ears, which stand out further.
+  function show(level, size, ratio, small, cat = false) {
     canvas.width = canvas.height = Math.round(size * ratio);
     Object.assign(view, {scale: small / RADII[level], ratio, x: size / 2, y: size / 2});
     clear();
     g.lineCap = g.lineJoin = 'round';
     const r = RADII[level];
     if (theme.halo) halo(0, 0, [r, 0, r], tones[level]);
-    single(level, 0, 0);
+    single(level, 0, 0, cat);
   }
 
   // Where the hanging slime is: right above the last one while that is still in the way, but always under the header.
@@ -766,7 +796,7 @@ export function createPainter(canvas, calm = false) {
     x = startX(level, x);
     return [x, Math.max(spawnY(world, level, x), HALO * RADII[level] + (view.high - view.y) / view.scale)];
   }
-  function hanging({level, line}, [x, y]) {
+  function hanging({level, line, cat}, [x, y]) {
     const r = RADII[level];
     if (line) {
       const end = landingY(world, level, x);
@@ -779,7 +809,7 @@ export function createPainter(canvas, calm = false) {
       g.beginPath(); dot(x, end, r); g.stroke();
       g.globalAlpha = 1;
     }
-    single(level, x, y);
+    single(level, x, y, cat);
   }
 
   return {view, setTheme, setFont, fit, join, paint, show};
