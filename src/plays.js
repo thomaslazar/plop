@@ -17,9 +17,9 @@ const running = log => { const r = log.rounds.at(-1); return r && r.end === null
 
 export const closeRound = (log, end = 'left') => { const r = running(log); if (r) r.end = end; };
 
-export function startRound(log, game, {at, build, theme, style}) {
+export function startRound(log, game, {at, build, theme, style, cats}) {
   closeRound(log);
-  log.rounds.push({at, build, theme, style, seed: game.seed, sticky: game.world.sticky, end: null,
+  log.rounds.push({at, build, theme, style, cats, seed: game.seed, sticky: game.world.sticky, end: null,
     time: game.time, score: game.score, biggest: Math.max(0, ...game.world.bodies.map(b => b.level + 1)),
     merges: RADII.map(() => 0), plops: 0, clocks: 0, survived: 0, clock: false,
     frames: 0, ms: 0, slow: 0, drops: []});
@@ -35,7 +35,7 @@ export function setOn(log, on) {
 // Clearing keeps the round that goes on.
 export const clearLog = log => { log.rounds = log.rounds.filter(r => r === running(log)); };
 
-// The player has changed `sticky`, `theme` or `style`.
+// The player has changed `sticky`, `theme`, `style` or `cats`.
 export function logSwitch(log, key, value) {
   const r = running(log);
   if (r && r[key] !== value) r[key] = 'mixed';

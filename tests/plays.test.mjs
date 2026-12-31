@@ -11,7 +11,7 @@ const play = (log, game, s) => { for (let i = 0; i < seconds(s); i++) logTick(lo
 const started = (seed = 1, on = true) => {
   const log = logFrom(null), game = createGame(seed, false);
   setOn(log, on);
-  if (on) startRound(log, game, {at: '2026-12-28T10:00:00.000Z', build: 'dev', theme: 'jelly', style: 'cat'});
+  if (on) startRound(log, game, {at: '2026-12-28T10:00:00.000Z', build: 'dev', theme: 'jelly', style: 'cat', cats: 'some'});
   return {log, game};
 };
 
@@ -40,17 +40,18 @@ test('a round is recorded with its drops, across a reload, and shows up in the r
 
 test('a round holds how it was played, and that something was switched while it went on', () => {
   const {log, game} = started();
-  const how = () => { const {sticky, theme, style} = log.rounds[0]; return [sticky, theme, style]; };
-  assert.deepEqual(how(), [false, 'jelly', 'cat']);
+  const how = () => { const {sticky, theme, style, cats} = log.rounds[0]; return [sticky, theme, style, cats]; };
+  assert.deepEqual(how(), [false, 'jelly', 'cat', 'some']);
   logSwitch(log, 'theme', 'jelly');
-  assert.deepEqual(how(), [false, 'jelly', 'cat']);
+  assert.deepEqual(how(), [false, 'jelly', 'cat', 'some']);
   logSwitch(log, 'theme', 'night'); logSwitch(log, 'theme', 'jelly'); logSwitch(log, 'sticky', true);
-  assert.deepEqual(how(), ['mixed', 'mixed', 'cat']);
+  logSwitch(log, 'cats', 'all');
+  assert.deepEqual(how(), ['mixed', 'mixed', 'cat', 'mixed']);
   closeRound(log);
   logSwitch(log, 'style', 'clouds');
   assert.equal(log.rounds[0].style, 'cat');
-  // From before there were themes.
-  for (const r of log.rounds) { delete r.theme; delete r.style; r.end = null; }
+  // From before there were themes and cats.
+  for (const r of log.rounds) { delete r.theme; delete r.style; delete r.cats; r.end = null; }
   const old = logFrom(JSON.parse(packed(log)));
   assert.deepEqual(old, log);
   assert.ok(resumes(old, game));

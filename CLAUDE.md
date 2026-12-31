@@ -103,6 +103,10 @@ Read before changing behaviour:
   - `withEars` puts them into an outline, `withOldEars` those of two merging slimes, which lie down in the first third of
     the merge. The new ones wait flat until it is over. Highlight, bubbles, goo and halo use the bare outline.
   - While any slime has ears, big slimes are painted first and small ones last.
+- `src/cats.js`: which slimes are cats, pure: the choice (`catsFrom`), the occasional cats (`isLucky`, by seed and id)
+  and those of a saved round (`herdFrom`). `src/ui.js` keeps the `herd` of the round whatever the choice is, and passes
+  ears on where it calls `join`. The hanging slime will get the id `world.nextId`, the next one that plus 1: nothing but
+  `addBody` may take ids.
 - `src/themes.js`: the four themes as data (`THEMES`, fields at the top of the file), `themeOf(id)`. Pure. No colour of
   a theme anywhere else, except the two page colours and `ink`, which are also in `style.css`: a small script in
   `index.html` sets `data-theme` before the first picture. `setTheme` in `src/ui.js` sets `ui` as CSS variables
@@ -159,7 +163,7 @@ Read before changing behaviour:
   the jar stands still; `begin` sets it for a new or restored round.
 - `src/plays.js`: the opt-in play log, pure; `src/ui.js` stores it under `plop-plays` when the page
   is hidden, a round starts or ends and the menu changes it, not after every drop, and only while it is on.
-  A round notes `sticky`, `theme` and `style`, `'mixed'` once switched (`logSwitch`); older ones lack the last two.
+  A round notes `sticky`, `theme`, `style` and `cats`, `'mixed'` once switched (`logSwitch`); older ones lack some.
   The round with `end` null is the one going on (matched by `seed` after a reload). At most 1 MB, and `keep` in
   `src/ui.js` removes it from storage if the round or the best score cannot be saved otherwise, and then an old
   `plop-run`.
@@ -167,25 +171,28 @@ Read before changing behaviour:
   jar stands still while one is open or the phone is held sideways (`resting`).
   - A sheet is a see-through `<dialog>` with a `.crown` canvas (the ornament of the style, `crown` in `src/styles/`) and
     a `form`, the card. The ornament is drawn again whenever the card changes its size (`dresser`). `open` closes all
-    others; `cover` lays `#audio`, `#more` and `#wipe` over the sheet they came from, which stays open but unseen, so
-    closing goes back to it. Switches and themes are real inputs, unseen over canvases with slimes.
+    others; `cover` lays `#looks`, `#audio`, `#more` and `#wipe` over the sheet they came from, which stays open but
+    unseen, so closing goes back to it. Switches and themes are real inputs, unseen over canvases with slimes.
   - Sounds: `advance` and `release` pass on what happens, and a filled jar is silent. `warner` gets the time of the round
     and only slimes that are above the line right now (`down` 0). `cover` calls `quiet` for every sheet but `#end`.
+  - `#looks` is the sheet “Style”: `styles` (the scenery), `themes` (the colours) and `cats` (the cat ears). Until the
+    player chooses ears they go with the style, so `setStyle` ends in `setCats`.
   - `#audio` is the sheet “Sound”: `music`, `musicVolume` and `tunes` (the styles) are the music, `sound` and `volume` the
     pops. The chosen style shows the number of its song while the music is on.
   - A slider lies in `.slide`, which paints the groove up to `--at`; its thumb is 44 px wide and shows 28. It is outside
-    the label of its switch, or a tap on it could flip that. The menu just fits 375 x 548: measure after adding to it.
+    the label of its switch, or a tap on it could flip that. Every sheet has to fit 375 x 548, where a card may be 468
+    px high: measure after adding to one.
   - Focus rings show only while `data-keys` is on the root: a key sets it, a touch removes it. iOS Safari counts the focus
     that `showModal` sets as `:focus-visible`, also after a touch.
-  - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, and `biggest`, the level of its
-    biggest slime; written after each drop, when the page is hidden, and at the end, or a reload would undo a loss),
-    `plop-best`, `plop-sticky` (`on`, `off`), `plop-sound` (`on`, `off`), `plop-volume` (0 to 100, 70 for nonsense),
-    `plop-music` (`on`, `off`; written at the first start, `off` if `plop-sound` is), `plop-music-volume` (0 to 100, 50 for
-    nonsense), `plop-music-style` (`toybox`, `candy`, `tea`), `plop-songs` (JSON: the next number of each style, 1 to 1000,
-    written when a song starts),
-    `plop-theme` (a key of `THEMES`), `plop-style` (the `id` of a style), `plop-sizes` (how many sizes have been made,
-    5 to 10), `plop-plays` (see `src/plays.js`). There may be a second tab: read `plop-best`, `plop-sizes` and
-    `plop-songs` again before writing them.
+  - Storage: `plop-run` (the round, `record`, whether it has beaten the best score, `biggest`, the level of its biggest
+    slime, and `cats`, the ids of its occasional cats; written after each drop, when the page is hidden, and at the end,
+    or a reload would undo a loss), `plop-best`, `plop-sticky` (`on`, `off`), `plop-sound` (`on`, `off`), `plop-volume`
+    (0 to 100, 70 for nonsense), `plop-music` (`on`, `off`; written at the first start, `off` if `plop-sound` is),
+    `plop-music-volume` (0 to 100, 50 for nonsense), `plop-music-style` (`toybox`, `candy`, `tea`), `plop-songs` (JSON:
+    the next number of each style, 1 to 1000, written when a song starts), `plop-theme` (a key of `THEMES`),
+    `plop-style` (the `id` of a style), `plop-cats` (`none`, `some`, `all`; only once the player has chosen),
+    `plop-sizes` (how many sizes have been made, 5 to 10), `plop-plays` (see `src/plays.js`). There may be a second tab:
+    read `plop-best`, `plop-sizes` and `plop-songs` again before writing them.
   - `?dev` in the address shows “Fill jar” and the speed readout, in English only. A filled jar does not merge, score or
     save; a reload brings the round back. The readout counts from the start of the round or the last switch of
     stickiness and only while slimes move; “physics max” is the busiest half second.
@@ -203,7 +210,7 @@ Read before changing behaviour:
   replaces `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `sounds/`,
   `index.html`, `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
 - `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `ears` (clear
-  of other slimes, at rest with the pile, no leaps in a merge, the choice of cats), `themes` (contrast), `layout` (the
+  of other slimes, at rest with the pile, no leaps in a merge, who is a cat), `themes` (contrast), `layout` (the
   screen on every phone), `styles` (every style in every theme on every phone), `body` (one slime), `pile`, `merge`,
   `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep`
   (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose clocks), `sound`

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createEars, moveEars, withEars, withOldEars} from '../src/ears.js';
+import {CATS, catsFrom, isLucky, herdFrom} from '../src/cats.js';
 import {createPainter} from '../src/draw.js';
 import {layout} from '../src/scene.js';
 import {themeOf} from '../src/themes.js';
@@ -169,4 +170,21 @@ test('ears follow the choice at once, also in a jar at rest, and those of a new 
   for (let i = 0; i < 120; i++) { step(world); paint(1, all); }
   assert.equal(shown, 2);
   assert.equal(paint(0).shown, 0);
+});
+
+test('the ears go with the style until the player chooses', () => {
+  for (const stored of [null, 'many', '']) {
+    assert.equal(catsFrom(stored, 'cat'), 'some');
+    assert.equal(catsFrom(stored, 'goo'), 'none');
+  }
+  for (const choice of CATS) for (const style of ['cat', 'goo']) assert.equal(catsFrom(choice, style), choice);
+});
+
+test('about one slime in six is an occasional cat, and stays one in a saved round', () => {
+  const bodies = Array.from({length: 600}, (_, i) => ({id: i + 1}));
+  const cats = bodies.map(b => b.id).filter(id => isLucky(Date.UTC(2026, 11, 31), id));
+  assert.ok(cats.length > 70 && cats.length < 130, `${cats.length}`);
+  assert.deepEqual([...herdFrom(JSON.parse(JSON.stringify(cats)), bodies)], cats);
+  assert.deepEqual([...herdFrom([2, 9, '1', null, {}], bodies.slice(0, 3))], [2]);
+  for (const broken of [undefined, null, 7, 'cats', {length: 2}]) assert.equal(herdFrom(broken, bodies).size, 0);
 });

@@ -4,8 +4,8 @@
 // offline or when no answer arrives within 3 s.
 const CACHE = 'plop-dev';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lang/en.json',
-  'src/aim.js', 'src/body.js', 'src/core.js', 'src/draw.js', 'src/ears.js', 'src/lang.js', 'src/loop.js',
-  'src/merge.js',
+  'src/aim.js', 'src/body.js', 'src/cats.js', 'src/core.js', 'src/draw.js', 'src/ears.js', 'src/lang.js',
+  'src/loop.js', 'src/merge.js',
   'src/music/compose.js', 'src/music/drums.js', 'src/music/instruments.js', 'src/music/melody.js',
   'src/music/notes.js', 'src/music/player.js', 'src/music/rng.js', 'src/music/toys.js',
   'src/plays.js', 'src/scene.js', 'src/sound.js', 'src/soundtrack.js', 'src/speed.js',

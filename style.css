@@ -101,30 +101,29 @@ dialog :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .slide input::-moz-range-thumb{box-sizing:border-box;width:44px;height:44px;border:8px solid transparent;border-radius:50%;
   background:var(--main) padding-box;box-shadow:inset 0 0 0 calc(var(--outline)*1px) var(--ink)}
 .slide:has(:disabled){opacity:.4}
-#styleTitle,#themeTitle,#tunesTitle{margin-bottom:-6px;padding-left:2px;font-size:18px;font-weight:800;text-align:left}
+#styleTitle,#themeTitle,#catsTitle,#tunesTitle{margin-bottom:-6px;padding-left:2px;font-size:18px;font-weight:800;text-align:left}
 /* room for six styles */
 #styles{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;margin:0 -2px}
 #styles label{position:relative;width:100%;height:36px;text-align:center}
 #themes{display:flex;justify-content:space-between;padding:0 5px}
 #themes label{position:relative;height:50px}
-#styles input,#themes input,#tunes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+#styles input,#themes input,#cats input,#tunes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 #styles input{inset:-4px 0;height:44px}
 #themes canvas,#styles canvas{width:50px;height:50px;border-radius:50%}
 #styles canvas{width:36px;height:36px}
 #themes :checked+canvas{box-shadow:0 0 0 1px var(--paper),0 0 0 5px var(--main)}
 #styles :checked+canvas{box-shadow:0 0 0 1px var(--paper),0 0 0 4px var(--main)}
 #styles :focus-visible+canvas,#themes :focus-visible+canvas{outline:3px solid var(--ink);outline-offset:6px}
-/* The styles of the music. The chosen one also shows the number of its song. */
-#tunes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#tunes label{position:relative;display:flex;flex-direction:column;justify-content:center;height:50px;border-radius:14px;
+/* The cat ears and the styles of the music. The chosen style also shows the number of its song. */
+:is(#cats,#tunes){display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+:is(#cats,#tunes) label{position:relative;display:flex;flex-direction:column;justify-content:center;height:50px;border-radius:14px;
   background:var(--soft);box-shadow:inset 0 0 0 2px var(--rim),0 0 0 calc(var(--outline)*1px) var(--ink);
   font-size:15px;line-height:18px;font-weight:800;white-space:nowrap}
-#tunes label:has(:checked){background:var(--main);color:var(--on);box-shadow:0 0 0 calc(var(--outline)*1px) var(--ink)}
+:is(#cats,#tunes) label:has(:checked){background:var(--main);color:var(--on);box-shadow:0 0 0 calc(var(--outline)*1px) var(--ink)}
 #tunes small{font-size:13px;line-height:16px;font-weight:var(--bold)}
-[data-keys] #tunes label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
+[data-keys] :is(#cats,#tunes) label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
+#cats label{padding:0 4px;font-size:14px;white-space:normal}
 @media (max-height:640px){
-  #menu form{gap:8px;padding:16px 24px}
-  #menu .switch{margin:-7px 0}
   #audio form{gap:12px;padding:16px 24px}
   #more form{gap:12px;padding:20px 24px}
 }

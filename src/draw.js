@@ -9,6 +9,7 @@ import {createEars, moveEars, withEars, withOldEars} from './ears.js';
 const HUES = [190, 332, 47, 268, 80, 3, 216, 27, 158, 338];
 const DEEP = [,,,,,,,,, 0.7];  // darker than the others by this, or raspberry would look like pink
 const HALO = 1.3;        // how far the light around a slime reaches, in multiples of the slime
+const DROOP = 0.2;       // how far a slime of `show` with cat ears sits below the middle, share of its radius
 const BLEND = 0.8;       // seconds in which a merged slime takes on its new colour; the merge itself takes 0.3
 const MILK = [255, 249, 250], CREAM = 0.55;  // what it passes through on the way, and how much of it
 const SWAY = 18;         // how fast what is inside swings, radians/s
@@ -780,10 +781,10 @@ export function createPainter(canvas, calm = false) {
   }
 
   // For a canvas of its own, `size` CSS pixels wide and high: nothing but one slime, `small` its radius there. The light
-  // around it needs HALO times that. `cat`: with cat ears, which stand out further.
+  // around it needs HALO times that. `cat`: with cat ears, for which it sits a little lower.
   function show(level, size, ratio, small, cat = false) {
     canvas.width = canvas.height = Math.round(size * ratio);
-    Object.assign(view, {scale: small / RADII[level], ratio, x: size / 2, y: size / 2});
+    Object.assign(view, {scale: small / RADII[level], ratio, x: size / 2, y: size / 2 + (cat ? DROOP * small : 0)});
     clear();
     g.lineCap = g.lineJoin = 'round';
     const r = RADII[level];

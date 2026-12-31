@@ -11,6 +11,7 @@ import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 import {t, translate} from './lang.js';
 import {setMusic, setStyle as setTune, onSong, hush, playing} from './music/player.js';
+import {catsFrom, isLucky, herdFrom} from './cats.js';
 import {volumeFrom, musicFrom, styleFrom, songsFrom, songAfter, muffled} from './soundtrack.js';
 import {force, warner, unlock, setHidden, setSound, quiet, sound} from './sound.js';
 import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSwitch, logDrop, logTick, logSpeed,
@@ -20,7 +21,7 @@ const BUILD = 'dev';      // the deployment puts its date and time here
 const FULL = 40;          // slimes in a filled jar
 const EVERY = 12;         // steps between two slimes while filling
 const GLAD = 1200;        // ms for which faces in the scenery are happy after a big plop
-const ICON = 36;          // width of the pictures of the styles in the menu, as in style.css
+const ICON = 36;          // width of the pictures of the styles to choose from, as in style.css
 const SAMPLE = 5;         // size of the merge that is heard after a change of the volume
 const VOLUME = 70, MUSIC = 50;  // of 100, until the sliders are moved
 const PAUSE = 800;        // ms from the loss to its sheet, or the next quick tap would hit “New game” unseen
@@ -50,11 +51,12 @@ const storedBest = () => Math.max(0, Math.floor(store.get('plop-best')) || 0);
 function saved() {
   try {
     const data = JSON.parse(store.get('plop-run')), game = loadGame(data);
-    return game && {game, record: data.record === true, biggest: Number.isInteger(data.biggest) && RADII[data.biggest] ? data.biggest : 0};
+    return game && {game, record: data.record === true, cats: herdFrom(data.cats, game.world.bodies),
+      biggest: Number.isInteger(data.biggest) && RADII[data.biggest] ? data.biggest : 0};
   } catch { return null; }  // broken JSON
 }
 function saveRun() {
-  if (!filled) keep('plop-run', JSON.stringify({...saveGame(game), record, biggest}));
+  if (!filled) keep('plop-run', JSON.stringify({...saveGame(game), record, biggest, cats: [...herd]}));
 }
 // With the play log, which is too long to be written after every drop.
 function save() {
@@ -75,7 +77,7 @@ function savePlays() {
 function recordRound() {
   if (!plays.on || filled || game.over) return;
   startRound(plays, game, {at: new Date().toISOString(), build: BUILD,
-    theme: document.documentElement.dataset.theme, style: document.documentElement.dataset.style});
+    theme: document.documentElement.dataset.theme, style: document.documentElement.dataset.style, cats});
   Object.assign(logged, startCount(performance.now()));
 }
 function showLog() {
@@ -102,6 +104,7 @@ function download() {
 export let game;       // exported for checks with tools/shot.mjs
 let record = false;    // whether this round has beaten the best score
 let biggest = 0;       // level of the biggest slime of this round, which a big plop may have taken
+let herd = new Set();  // ids of the occasional cats of this round, whatever the choice is
 let filled = false;    // a jar filled for a speed check: no merges, no score, nothing saved
 let best = storedBest();
 let droplets = [], floats = [], wait = 0, ending;
@@ -119,12 +122,16 @@ const songs = {};      // the next song of each style that could not be stored
 const nextSong = style => songs[style] ?? songsFrom(store.get('plop-songs'))[style];
 let warn;              // see warner in sound.js
 const hand = {x: JAR.w / 2};
+let chosen = store.get('plop-cats');  // what the player chose under “Cat ears”, if anything
+let cats;              // the choice that counts, one of CATS in cats.js
+const isCat = id => cats === 'all' || cats === 'some' && herd.has(id);
+const willBeCat = id => cats === 'all' || cats === 'some' && isLucky(game.seed, id);
 
 let rolls = 0;
 const chance = () => roll(1, rolls++);  // for what does not matter to the round
 
-function begin(next, beaten = false, most = 0) {
-  game = next; record = beaten;
+function begin(next, beaten = false, most = 0, some = new Set()) {
+  game = next; record = beaten; herd = some;
   biggest = Math.max(most, ...game.world.bodies.map(b => b.level));
   setSticky(game.world, sticky);
   droplets = []; floats = []; filled = false; glad = 0;
@@ -154,6 +161,7 @@ function release(x) {
   const slime = drop(game, x);
   if (!slime) return;
   biggest = Math.max(biggest, slime.level);
+  if (isLucky(game.seed, slime.id)) herd.add(slime.id);
   showHand();
   saveRun();
 }
@@ -174,6 +182,7 @@ function advance() {
       if (e.type === 'merge') {
         if (e.level !== null) sound('merge', e.level + 1);  // the big plop has its own sound, at its end
         painter.join(e.id, e.gone);
+        if (herd.delete(e.gone)) herd.add(e.id);
         biggest = Math.max(biggest, e.level);  // null counts as 0
         if (e.level >= known) learn([e]);
       }
@@ -215,7 +224,7 @@ const scene = createScene($('scene'), calm);
 const knobs = [...document.querySelectorAll('.track canvas')].map(c => createPainter(c)), prize = createPainter($('biggest'));
 function showSlimes() {
   knobs.forEach(({show}, i) => show(i % 2 ? 4 : 0, 36, devicePixelRatio, 13));  // 36 and 126: as in style.css
-  prize.show(biggest, 126, devicePixelRatio, 48);
+  prize.show(biggest, 126, devicePixelRatio, cats === 'all' ? 42 : 48, cats === 'all');
   $('biggest').setAttribute('aria-label', t('biggest', {n: biggest + 1}));
 }
 // Colours the jar, the next slime, the page and the sheets.
@@ -241,7 +250,7 @@ function setTheme(id) {
   }
   showSlimes(); dress();
 }
-// Scenery, header, sheets and font.
+// Scenery, header, sheets, font, and the ears that go with it.
 function setStyle(id) {
   const style = styleOf(id);
   scene.setStyle(style);
@@ -250,6 +259,15 @@ function setStyle(id) {
   $('styles').querySelector(`[value=${style.id}]`).checked = true;
   if (game) showScore();
   dress();
+  setCats();
+}
+// Who has ears, after a choice or a switch of style.
+function setCats() {
+  cats = catsFrom(chosen, document.documentElement.dataset.style);
+  $('cats').querySelector(`[value=${cats}]`).checked = true;
+  if (game) showHand();
+  showSlimes();
+  stale = true;
 }
 let wide = 0;       // the last width of the canvas
 let stale = true;   // whether the picture has to be painted although no slime moves
@@ -269,7 +287,8 @@ function fit() {
 }
 
 function paint(steps) {
-  const {world, time} = game, moving = painter.paint({world, hand, droplets, floats, danger: danger(game), time}, steps);
+  const {world, time} = game, moving = painter.paint({world, hand, droplets, floats, danger: danger(game), time,
+    cats: isCat}, steps);
   stale = moving && !resting();
 }
 
@@ -280,9 +299,12 @@ function paintScene(now) {
 }
 
 function showHand() {
+  const {nextId} = game.world;  // the hanging slime will have it
   hand.level = current(game);
+  hand.cat = willBeCat(nextId);
   const next = upcoming(game);
-  preview.show(next, 48, devicePixelRatio, 10 + 6 * RADII[next] / RADII[4]);  // 48: as in style.css
+  // 48: as in style.css
+  preview.show(next, 48, devicePixelRatio, 10 + 6 * RADII[next] / RADII[4], willBeCat(nextId + 1));
   $('next').setAttribute('aria-label', t('nextSize', {n: next + 1}));
 }
 
@@ -300,7 +322,7 @@ function showScore() {
 }
 
 /* ---------- sheets ---------- */
-const sheets = [$('menu'), $('audio'), $('more'), $('ask'), $('wipe'), $('end')];
+const sheets = [$('menu'), $('looks'), $('audio'), $('more'), $('ask'), $('wipe'), $('end')];
 // Whether the jar stands still.
 const resting = () => game.over || sideways.matches || sheets.some(s => s.open);
 
@@ -350,13 +372,14 @@ $('menuButton').addEventListener('click', () => {
   $('sticky').checked = sticky;
   open($('menu'));
 });
+$('looksButton').addEventListener('click', () => cover($('looks')));
 $('audioButton').addEventListener('click', () => { showSound(); cover($('audio')); });
 $('moreButton').addEventListener('click', () => { showLog(); cover($('more')); });
 $('styles').addEventListener('change', e => {
   setStyle(e.target.value);
   store.set('plop-style', e.target.value);
   logSwitch(plays, 'style', e.target.value);
-  stale = true;
+  logSwitch(plays, 'cats', cats);
   save();
 });
 $('themes').addEventListener('change', e => {
@@ -365,6 +388,13 @@ $('themes').addEventListener('change', e => {
   logSwitch(plays, 'theme', e.target.value);
   showHand();
   stale = true;
+  save();
+});
+$('cats').addEventListener('change', e => {
+  chosen = e.target.value;
+  setCats();
+  store.set('plop-cats', chosen);
+  logSwitch(plays, 'cats', cats);
   save();
 });
 $('log').addEventListener('change', () => {
@@ -547,7 +577,7 @@ for (const input of $('themes').querySelectorAll('input')) {  // each choice is 
 }
 const run = saved();
 if (run) {
-  begin(run.game, run.record, run.biggest);
+  begin(run.game, run.record, run.biggest, run.cats);
   if (!resumes(plays, game)) recordRound();
 } else newRound();
 const sizer = new ResizeObserver(fit);
