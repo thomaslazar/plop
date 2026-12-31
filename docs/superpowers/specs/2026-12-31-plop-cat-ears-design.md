@@ -32,7 +32,8 @@ is part of the round: it stays the same after another choice and back, and after
 
 ## The ears
 
-The playable draft the owner approved is the reference for shape, size, place and movement.
+The playable draft the owner approved is the reference for shape, place and movement. The ears are about a third shorter than
+there: a player found them too long.
 
 - **Shape:** that of the ears of the jar cat: wide foot, round sides, soft tip. They stand on top of the head and always
   point up, like the faces.

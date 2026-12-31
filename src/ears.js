@@ -6,7 +6,7 @@ import {holds, reach} from './draw.js';
 
 const APART = 0.56;              // of the middle of the foot from the middle of the slime, share of half its width
 const LEAN = 0.3;                // how far it leans out, radians
-const LONG = 0.68, WIDE = 0.37;  // length from the skin, and half the width of the foot, share of the radius
+const LONG = 0.46, WIDE = 0.37;  // length from the skin, and half the width of the foot, share of the radius
 const FOLD = 0.1;                // the folds it tries are this far apart, from 0, up, to 1, all the way down
 const TILT = 1.6;                // halfway down it leans a quarter of this further, radians; all the way down it is gone
 const ROOM = 1.12;               // it gets up only where an ear this much longer has room, or it would never decide
