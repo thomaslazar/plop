@@ -1,112 +1,111 @@
 <!doctype html><meta charset="utf-8"><title>Plop icon</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<style>html,body{margin:0;overflow:hidden}canvas{display:block}</style>
+<style>
+@font-face{font-family:"Baloo 2";src:url(../fonts/baloo2.woff2) format("woff2");font-weight:600 800}
+html,body{margin:0;overflow:hidden}canvas{display:block}
+</style>
 <canvas id="c"></canvas>
 <script type="module">
-// App icon and link preview card in the look of Fruit jelly (docs/art/slime-mockup.html).
+// App icon and link preview card, painted with the slimes and the scenery of the game.
 // ?size=512: icon. &mask=1: maskable, art inside the 80 % safe zone. ?card=1: the card, 1200 x 630.
-import {JAR, RADII, createWorld, addBody, step, outline, centre, spawnY} from '../src/body.js';
+import {JAR, RADII, createWorld, addBody, step, outline, centre, top, spawnY} from '../src/body.js';
+import {createGame, danger} from '../src/core.js';
+import {createPainter} from '../src/draw.js';
+import {createScene, layout, spots, at} from '../src/scene.js';
+import {themeOf} from '../src/themes.js';
+import {styleOf} from '../src/styles/index.js';
+import {ear} from '../src/styles/cat.js';
 
 const q = new URLSearchParams(location.search), card = q.has('card'), size = +(q.get('size') || 512);
-const cv = document.getElementById('c'), g = cv.getContext('2d'), TAU = 2 * Math.PI;
+await Promise.all([600, 800].map(weight => document.fonts.load(`${weight} 40px "Baloo 2"`)));
+const cv = document.getElementById('c'), g = cv.getContext('2d'), jelly = themeOf('jelly');
 cv.width = card ? 1200 : size; cv.height = card ? 630 : size;
-const HUES = [190, 332, 47, 268, 80, 3, 216, 27, 158];  // smallest to biggest, as in the game
-const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
-const dot = (x, y, rx, ry = rx, turn = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, turn, 0, TAU); g.fill(); };
 
-function skin(p) {  // flat x, y; a smooth curve that touches the middle of every edge
-  const m = p.length;
-  g.beginPath();
-  g.moveTo((p[m - 2] + p[0]) / 2, (p[m - 1] + p[1]) / 2);
-  for (let i = 0; i < m; i += 2) {
-    const j = (i + 2) % m;
-    g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[j]) / 2, (p[i + 1] + p[j + 1]) / 2);
-  }
-  g.closePath();
-}
+const round = (world, hand) => ({world, hand, droplets: [], floats: [], danger: danger(createGame(1, true)), time: 0});
 
-function slime(p, x, y, r, h, laugh) {
-  const f = g.createRadialGradient(x + r * .25, y + r * .45, r * .1, x, y, r * 1.25);
-  f.addColorStop(0, hsl(h, 98, 80)); f.addColorStop(.6, hsl(h, 90, 66)); f.addColorStop(1, hsl(h, 80, 52));
-  skin(p); g.fillStyle = f; g.fill();
-  g.save(); g.clip();
-  g.strokeStyle = hsl(h, 100, 90, .6); g.lineWidth = r * .16; g.stroke();
-  g.strokeStyle = hsl(h, 80, 48, .7); g.lineWidth = r * .05; g.stroke();
-  g.fillStyle = 'rgba(255,255,255,.4)';
-  for (let i = 0; i < 5; i++) dot(x + Math.sin(i * 2.4 + r) * r * .65, y + r * .7 - (i * .23 % 1) * r * 1.3, r * (.03 + .012 * i));
-  g.fillStyle = 'rgba(255,255,255,.85)';
-  dot(x - r * .45, y - r * .58, r * .25, r * .1, -.55); dot(x - r * .74, y - r * .28, r * .05);
-  g.restore();
-  // the face
-  const e = r * .36, eye = r * .1, ink = hsl(h, 60, 18);
-  y += r * .06;
-  g.fillStyle = hsl(h - 12, 95, 52, .45);
-  for (const s of [-1, 1]) dot(x + s * e * 1.5, y + r * .2, r * .14, r * .09);
-  for (const s of [-1, 1]) {
-    g.fillStyle = ink; dot(x + s * e, y, eye, eye * 1.15);
-    g.fillStyle = '#fff'; dot(x + s * e - eye * .3, y - eye * .4, eye * .36);
-  }
-  g.fillStyle = g.strokeStyle = ink; g.lineWidth = r * .06; g.lineCap = 'round';
-  g.beginPath();
-  if (laugh) { g.arc(x, y + r * .16, r * .17, 0, Math.PI); g.closePath(); g.fill(); }
-  else g.arc(x, y + r * .13, r * .15, .15 * Math.PI, .85 * Math.PI);
-  g.stroke();
-}
-
-function background(w, h) {
+function background([from, to], w, h) {
   const f = g.createLinearGradient(0, 0, 0, h);
-  f.addColorStop(0, '#FFF6D9'); f.addColorStop(1, '#FFD98A');
+  f.addColorStop(0, from); f.addColorStop(1, to);
   g.fillStyle = f; g.fillRect(0, 0, w, h);
 }
 
-function icon() {
-  background(size, size);
-  const k = size / 512 * (q.has('mask') ? .76 : 1);
-  g.translate(size / 2, size / 2); g.scale(k, k);
-  // A squashed ring: round on top, flat below, with a dip where the small one sits.
-  const ring = (x, y, r, wide, flat, dip = 0) => Array.from({length: 48}, (_, i) => {
-    const a = i / 48 * TAU, s = Math.sin(a);
-    const d = dip * Math.exp(-(((a - 1.5 * Math.PI) / .42) ** 2));
-    return [x + Math.cos(a) * r * wide, y + Math.min(s * r, flat * r) + d * r];
-  }).flat();
-  g.fillStyle = 'rgba(150,80,40,.2)'; dot(0, 197, 185, 20);
-  slime(ring(0, 66, 172, 1.13, .76, .1), 0, 66, 172, HUES[1], true);
-  slime(ring(0, -138, 72, 1.08, .84), 0, -138, 72, HUES[0]);
+function icon() {  // laid out for 512 x 512
+  g.scale(size / 512, size / 512);
+  background(['#FFE9A8', '#FFC247'], 512, 512);
+  if (q.has('mask')) { g.translate(256, 256); g.scale(.8, .8); g.translate(-256, -256); }
+  const world = createWorld(); addBody(world, 1, JAR.w / 2, JAR.h - RADII[1] - 1, 0);
+  for (let i = 0; i < 1500; i++) step(world);
+  const [b] = world.bodies, scale = 11.6, x0 = 256 - JAR.w / 2 * scale, y0 = 274 - (JAR.h - 15) * scale;
+  const pink = {...jelly, fur: {coat: '#F0559A', inner: '#FFC4DD', edge: '#D6336C'}};
+  g.lineCap = g.lineJoin = 'round';
+  for (const i of [-1, 1]) at(g, 256 + 118 * i, y0 + top(b) * scale + 38, 2.3, .34 * i, () => ear(g, pink));
+  // White under the slime, a little smaller, or ears and page would show through it.
+  const {x, y} = centre(b), p = outline(b);
+  g.beginPath();
+  for (let i = 0; i < p.length; i += 2) g.lineTo(x0 + (x + .96 * (p[i] - x)) * scale, y0 + (y + .96 * (p[i + 1] - y)) * scale);
+  g.closePath(); g.fillStyle = '#FFF'; g.fill();
+  const own = document.createElement('canvas'), painter = createPainter(own);
+  painter.setTheme(jelly);
+  painter.fit(512, 512, Math.max(1, size / 256), {scale, x: x0, y: y0, top: -1e5, head: 0});  // the slime that hangs is far above
+  painter.paint(round(world, {level: 0, x: 0}), 1);
+  g.imageSmoothingQuality = 'high'; g.drawImage(own, 0, 0, 512, 512);
 }
 
-function preview() {
-  background(1200, 630);
-  // A real pile from the physics, without merging.
+// A pile from the physics, without merging.
+function pile(count) {
   const world = createWorld();
   for (const [level, x] of [[7, 90], [6, 230], [3, 160], [5, 60], [1, 180], [4, 200], [2, 270], [0, 130], [5, 250],
-    [3, 120], [1, 30], [4, 60], [2, 170], [0, 210], [3, 280], [2, 110], [0, 60], [1, 230]]) {
+    [3, 120], [1, 30], [4, 60], [2, 170], [0, 210], [3, 280], [2, 110], [0, 60], [1, 230]].slice(0, count)) {
     addBody(world, level, x, spawnY(world, level, x), 300);
     for (let i = 0; i < 90; i++) step(world);
   }
   for (let i = 0; i < 1200; i++) step(world);
-  g.save();
-  g.translate(726, 66); g.scale(1.42, 1.42);
-  const o = 4, c = JAR.corner + o;
-  g.beginPath(); g.moveTo(-o, 0); g.arcTo(-o, JAR.h + o, c, JAR.h + o, c);
-  g.arcTo(JAR.w + o, JAR.h + o, JAR.w + o, 0, c); g.lineTo(JAR.w + o, 0);
-  g.fillStyle = 'rgba(255,255,255,.6)'; g.fill();
-  g.strokeStyle = '#E59A6B'; g.lineWidth = 6; g.lineCap = 'round'; g.stroke();
-  for (const b of world.bodies) { const {x, y} = centre(b); slime(outline(b), x, y, RADII[b.level], HUES[b.level], b.level % 3 === 1); }
+  return world;
+}
+
+// The game on a phone, its top edge in the middle at x, y.
+const W = 390, H = 844;
+function phone(x, y, wide, turn, {style, theme, count, hand, score, next}) {
+  style = styleOf(style); theme = themeOf(theme);
+  const [back, front, small] = [0, 1, 2].map(() => document.createElement('canvas'));
+  const scene = createScene(back), painter = createPainter(front), place = layout(W, H, {top: 0, bottom: 0});
+  scene.setTheme(theme); scene.setStyle(style); scene.fit(place, 2);
+  painter.setTheme(theme); painter.setFont(style.font); painter.fit(W, H, 2, place);
+  const state = round(pile(count), hand);
+  for (let i = 0; i < 20; i++) painter.paint(state, 12);  // until the goo is there
+  // The cat blinks in the first picture.
+  for (const now of [0, 1000]) scene.paint({x: hand.x, mood: 'happy', known: 9, moving: false, hang: painter.view.hang}, now);
+  const high = wide * H / W, r = wide * .11, k = wide / W, at = spots(place);
+  g.save(); g.translate(x, y); g.rotate(turn); g.translate(-wide / 2, 0);
+  g.shadowColor = 'rgba(106,36,69,.35)'; g.shadowBlur = 26; g.shadowOffsetY = 8;
+  g.beginPath(); g.roundRect(-6, -6, wide + 12, high + 12, r + 6); g.fillStyle = jelly.ui.ink; g.fill();
+  g.shadowColor = 'transparent';
+  g.beginPath(); g.roundRect(0, 0, wide, high, r); g.clip();
+  g.scale(k, k); g.imageSmoothingQuality = 'high';
+  g.drawImage(back, 0, 0, W, H); g.drawImage(front, 0, 0, W, H);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = theme.ui.ink; g.font = '800 32px "Baloo 2"';
+  g.fillText(score, at.score.x, at.score.y + 4);
+  const slime = createPainter(small);
+  slime.setTheme(theme); slime.show(next, 48, 2, 15);
+  g.drawImage(small, at.next.x - 24, at.next.y - 24, 48, 48);
   g.restore();
-  // The name, drawn: round strokes, and a slime for the o.
-  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#4A3B52'; g.lineWidth = 42;
-  g.beginPath();
-  g.moveTo(110, 310); g.lineTo(110, 130); g.lineTo(160, 130); g.arc(160, 181, 51, -Math.PI / 2, Math.PI / 2); g.lineTo(110, 232);
-  g.moveTo(278, 120); g.lineTo(278, 310);
-  g.moveTo(512, 235); g.lineTo(512, 385);
-  g.moveTo(622, 256); g.arc(567, 256, 55, 0, TAU);
-  g.stroke();
-  const p = Array.from({length: 40}, (_, i) => { const a = i / 40 * TAU; return [393 + 80 * Math.cos(a), 256 + 76 * Math.sin(a)]; }).flat();
-  slime(p, 393, 256, 76, HUES[1], true);
-  g.fillStyle = '#4A3B52';
-  g.font = '600 37px system-ui, sans-serif'; g.fillText('Drop wobbly slimes, merge pairs.', 88, 470, 590);
-  g.globalAlpha = .75; g.font = '32px system-ui, sans-serif'; g.fillText('No ads, no accounts.', 88, 524);
+}
+
+function preview() {
+  const {ink} = jelly.ui;
+  background(jelly.page, 1200, 630);
+  phone(760, 130, 224, -.1, {style: 'clouds', theme: 'day', count: 18, hand: {level: 2, x: 90}, score: '1240', next: 1});
+  phone(1060, 108, 224, .1, {style: 'goo', theme: 'night', count: 18, hand: {level: 3, x: 230}, score: '560', next: 2});
+  phone(910, 52, 250, 0, {style: 'cat', theme: 'jelly', count: 17, hand: {level: 3, x: 235}, score: '986', next: 3});
+  // The name, with a slime for the o.
+  g.save(); g.translate(56, 320); g.scale(1.08, 1.08);
+  g.fillStyle = ink; g.font = '800 200px "Baloo 2"'; g.fillText('Pl', 0, 0);
+  const wide = g.measureText('Pl').width, own = document.createElement('canvas'), o = createPainter(own);
+  o.setTheme(jelly); o.show(1, 200, 3, 62); g.drawImage(own, wide - 36, -156, 200, 200);
+  g.fillText('p', wide + 128, 0); g.restore();
+  g.fillStyle = ink; g.font = '600 35px "Baloo 2"'; g.fillText('Drop wobbly slimes, merge pairs.', 62, 436);
+  g.globalAlpha = .8; g.font = '600 29px "Baloo 2"'; g.fillText('No ads, no accounts.', 62, 482);
 }
 
 if (card) preview(); else icon();

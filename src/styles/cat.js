@@ -14,7 +14,7 @@ function measure({scale, x, y, top, head}) {
 }
 
 // One ear at the origin, 72 high.
-function ear(g, theme) {
+export function ear(g, theme) {
   const {coat, inner, edge} = theme.fur;
   g.beginPath(); g.moveTo(-32, 26); g.quadraticCurveTo(-22, -44, 0, -46); g.quadraticCurveTo(22, -44, 32, 26);
   g.closePath(); fill(g, theme, coat, edge);

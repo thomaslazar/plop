@@ -185,7 +185,8 @@ Read before changing behaviour:
   canvas is painted again once they have loaded.
 - `src/lang.js`, `lang/en.json`: the texts: `t(key, values)`, and `data-t` and `data-label` in `index.html`.
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. The
-  pictures are rendered from `tools/icon.html` (parameters at its top) with the dev server running:
+  pictures are rendered from `tools/icon.html` (parameters at its top), which uses the painter, the scenery and `ear` of the
+  game, with the dev server running:
   `node tools/shot.mjs "http://localhost:8082/tools/icon.html?card=1" icons/og.png --size 1200x630 --dpr 1`.
 - `#topbar` in `index.html` keeps iOS 26 from blurring the top edge (as in Redact). Whatever covers that edge needs an
   opaque, full-width fixed element there: nothing see-through, no gradient. Never use the status bar style
