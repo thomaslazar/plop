@@ -99,7 +99,8 @@ Read before changing behaviour:
   which tells from an id whether that slime has ears; `hand.cat` and the last argument of `show` do the same.
   - `moveEars` folds each ear as far as it needs (`foldOf`) and skips slimes at rest among slimes at rest. New ears are
     in their place at once. Only one ear of a slime looks for its place per picture, to save time: a full jar of ears
-    costs about 0.8 ms more per picture on the owner’s computer; keep it below 1.
+    costs about 0.9 ms more per picture on the owner’s computer; keep it below 1.
+  - The inside of an ear keeps `RIM` from its skin, so that it does not lie on the bright rim. Change it with the rim in `goo`.
   - `withEars` puts them into an outline, `withOldEars` those of two merging slimes, which lie down in the first third of
     the merge. The new ones wait flat until it is over. Highlight, bubbles, goo and halo use the bare outline.
   - While any slime has ears, big slimes are painted first and small ones last.

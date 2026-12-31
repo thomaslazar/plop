@@ -21,8 +21,8 @@ const SHAPE = [[0, 1], [.18, .94], [.351, .86], [.5, .775], [.627, .69], [.74, .
   [.985, .13], [1, 0]];
 // The places of an ear that need room, first those that are most often in the way.
 const PROBES = [[1, 0], [.8, -.42], [.8, .42], [.5, -.62], [.5, .62], [.2, -.9], [.2, .9]];
-const LOW = 0.13, HIGH = 0.62, INNER = 0.53;  // the inside: where it starts, its height and its width
-const HIDDEN = 0.75;             // folded further than this, an ear does not show its inside
+const LOW = 0.13;                // where the inside starts, share of the length
+const RIM = 0.135;               // from the skin to the inside, share of the radius: just past the bright rim (goo in draw.js)
 
 // `bend` is how far an ear is folded, -1 to 1, to the left or the right, and `goal` how far it should be. New ears are
 // in their place at once.
@@ -128,6 +128,30 @@ function crossing(p, x, near) {
   return best;
 }
 
+// The path of the inside of an ear with the sides `lefts` and `rights`, both up to the tip: whatever is `gap` away from
+// them. Null where nothing is left, in an ear that lies nearly flat.
+function insideOf(put, lefts, rights, long, gap) {
+  const up = [], down = [], high = 1 - gap / long;
+  for (let i = 0; i <= 6 && high > LOW; i++) {
+    const h = LOW + (high - LOW) * Math.sin(i * Math.PI / 12);  // closer together at the tip
+    // On the way across, circles round the places of both sides are in the way.
+    const [ax, ay] = put(h, -1), [bx, by] = put(h, 1), d = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / d, uy = (by - ay) / d;
+    let from = 0, to = d;
+    const block = (points, left) => {
+      for (const [x, y] of points) {
+        const off = gap * gap - ((x - ax) * uy - (y - ay) * ux) ** 2;
+        if (off <= 0) continue;
+        const at = (x - ax) * ux + (y - ay) * uy;
+        if (left) from = Math.max(from, at + Math.sqrt(off)); else to = Math.min(to, at - Math.sqrt(off));
+      }
+    };
+    block(lefts, true); block(rights, false);
+    if (from >= to) continue;
+    up.push([ax + from * ux, ay + from * uy]); down.push([ax + to * ux, ay + to * uy]);
+  }
+  return up.length > 1 ? [...up, ...down.reverse()].flat() : null;
+}
+
 // One ear as the piece of outline that goes between the edges `from` and `to`, and the path of its inside; null where it
 // does not fit on.
 function earOn(p, r, side, bend, at, steep = Infinity) {
@@ -136,12 +160,11 @@ function earOn(p, r, side, bend, at, steep = Infinity) {
   if (Math.max(Math.abs(from.y - y), Math.abs(to.y - y)) > steep * wide) return null;
   const put = placer(at, side, bend, LONG * r, q => crossing(p, q, y)?.y ?? y);
   // Up the left side and down the right one.
-  const round = place => [...SHAPE.map(([h, half]) => place(h, -half)),
-    ...SHAPE.slice(0, -1).reverse().map(([h, half]) => place(h, half))];
+  const lefts = SHAPE.map(([h, half]) => put(h, -half)), rights = SHAPE.map(([h, half]) => put(h, half));
   // The corners at the foot count twice, or they would melt into the head.
   const left = [x - wide, from.y], right = [x + wide, to.y];
-  return {from: from.i, to: to.i, points: [left, left, ...round(put).slice(1, -1), right, right].flat(),
-    inside: Math.abs(bend) > HIDDEN ? null : round((h, half) => put(LOW + HIGH * h, INNER * half)).flat()};
+  return {from: from.i, to: to.i, points: [left, left, ...lefts.slice(1), ...rights.slice(1, -1).reverse(), right, right].flat(),
+    inside: insideOf(put, lefts, rights, LONG * r * (1 - Math.abs(bend)), RIM * r)};
 }
 
 // Puts ears into an outline, in the order they are given; one that does not fit on or gets in the way of those before it

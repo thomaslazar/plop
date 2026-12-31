@@ -56,6 +56,10 @@ test('in a finished game ears stay clear of other slimes and the glass, and come
       const got = withEars(outline(b), b.x, b.y, b.r, ears.get(b.id).ears);
       if (!got) continue;
       up++;
+      for (const q of got.insides) for (let i = 0; i < q.length; i += 2) for (let k = 0; k < got.outline.length; k += 2) {
+        const far = Math.hypot(q[i] - got.outline[k], q[i + 1] - got.outline[k + 1]);
+        assert.ok(far > 0.1175 * b.r, `the inside of an ear of slime ${b.id} lies on the bright rim`);
+      }
       const {l, r} = box(got.outline);
       assert.ok(l > -2 && r < JAR.w + 2, `slime ${b.id} reaches into the glass`);
       for (const o of world.bodies) if (o !== b) {
