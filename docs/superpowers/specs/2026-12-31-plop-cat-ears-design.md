@@ -18,14 +18,13 @@ the ears are one more matter of looks, so everything about looks gets a sheet of
 
 ## The three choices
 
-- **No cats:** slimes as before. This is the choice at the start.
+- **No cats:** slimes as before.
 - **Occasional cats:** about one dropped slime in six has ears. When two merge and one of them has ears, the new slime has
   them too.
 - **It’s full of cats!:** every slime has ears, in every style and theme.
 
-The first time a player taps the jar cat among the styles, the choice turns to “Occasional cats” by itself. This happens once
-per phone, also when the jar cat is the style already, and not for a player who has made a choice of ears before
-**(call)**.
+Until a player chooses ears, they go with the style: “Occasional cats” with the jar cat, which is the style at the start, and
+“No cats” with all others. Once they choose, that choice is remembered and stays, whatever style they switch to.
 
 The choice works at once, also in the middle of a round, and is remembered on the phone. Which slimes are the occasional cats
 is part of the round: it stays the same after another choice and back, and after a reload **(call)**.
