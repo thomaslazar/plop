@@ -75,7 +75,7 @@ are cats, saves it with the round, and has the sheet. The physics knows nothing 
 
 **Interfaces:**
 - Consumes: `paint` with `cats`, `hand.cat`, `show` with `cat` from task 1.
-- Produces, in `src/cats.js`, pure: `CATS = ['none', 'some', 'all']`; `catsFrom(stored)`: the choice, `'some'` for anything
+- Produces, in `src/cats.js`, pure: `CATS = ['none', 'some', 'all']`; `catsFrom(stored)`: the choice, `'none'` for anything
   unknown; `isLucky(seed, id)`: one in six, from `roll` with a seed of its own so that the slimes that drop stay the same;
   `herdFrom(data, bodies)`: the `Set` of ids from a saved round, only of slimes that exist, empty for nonsense or an older save.
 
@@ -83,7 +83,10 @@ are cats, saves it with the round, and has the sheet. The physics knows nothing 
   (`e.gone` to `e.id`), saved in `plop-run` as `cats`. An older version must still be able to load that save.
 - [ ] Hanging slime: its id will be `game.world.nextId`. The next one in the header: `nextId + 1`. Both are only right if nothing
   else takes ids; check that in `body.js` and `merge.js`, and use the number of the drop instead if it does.
-- [ ] Storage `plop-cats` holds the choice.
+- [ ] Storage `plop-cats` holds the choice; without it there are no cats. A tap on the jar cat in `#styles` while nothing is stored
+  there sets and stores `'some'`, shows it in the choices and paints at once. The jar cat is the style at the start, and a tap
+  on a radio that is checked already sends no `change`: use `click`, which the keyboard sends too. Without storage it
+  still happens only once per visit.
 - [ ] Sheet `#looks`, laid over the menu with `cover` like `#audio`: title “Style”, headings “Scenery”, “Colours”, “Cat ears”,
   then “Back”. `#styles` and `#themes` move there with their ids. The choices look like `#tunes` and share its rules in
   `style.css`; their labels are “No cats”, “Occasional cats” and “It’s full of cats!”, in two lines where needed.
@@ -91,7 +94,8 @@ are cats, saves it with the round, and has the sheet. The physics knows nothing 
 - [ ] Next slime and biggest slime have room for their ears in every style, or get a little smaller while they have them.
 - [ ] Play log: `cats` with each round and `logSwitch`, as `theme` and `style`.
 - [ ] Tests: `catsFrom`, `herdFrom` with nonsense and an older save; about one in six of 600 is lucky, and the same after a reload.
-- [ ] In a browser: choose each option mid-round and with a jar at rest, reload, merge a cat with a slime that is none. Menu and
+- [ ] In a browser: on a fresh profile there are no ears; a tap on the jar cat, already chosen, brings the occasional ones; “No cats” and
+  another tap on the jar cat leave it at none. Choose each option mid-round and with a jar at rest, reload, merge a cat with a slime that is none. Menu and
   sheet fit without scrolling in all 24 looks at 375x548 and 390x844. Commit.
 
 ### Final review
