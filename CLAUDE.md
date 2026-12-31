@@ -131,7 +131,8 @@ Read before changing behaviour:
     there is little room under the header. Its sheets have puffs all round, so `.crown` is bigger than the sheet there.
   - `goo.js`: goo all over. The string hangs from the goo in the middle, behind all other goo. “Menu” under the button
     is its `aria-label`, shown by `style.css`, and the next slime moves aside so that both drops are alike.
-  - `cat.js`: the jar cat. Its mouth stays above `HANG`, the room for the biggest slime that drops.
+  - `cat.js`: the jar cat. Its mouth stays above `HANG`, the room for the biggest slime that drops,
+    but not above its cat ears, which may cover the mouth.
   - `diary.js`: the sticker diary. Its page has the one colour of the strip at the top edge. The digits of Patrick Hand
     differ in width, so with a `font` each digit of the score is an element of its own.
   - `window.js`: the cosy window (`cosy`, as `window` is taken). The hills and the house come only on pages with room for

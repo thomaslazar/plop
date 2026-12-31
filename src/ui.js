@@ -390,7 +390,9 @@ $('themes').addEventListener('change', e => {
   stale = true;
   save();
 });
-$('cats').addEventListener('change', e => {
+// Not on `change`: a tap on the choice that came with the style is a choice too. A tap on a label clicks twice.
+$('cats').addEventListener('click', e => {
+  if (!e.target.matches('input')) return;
   chosen = e.target.value;
   setCats();
   store.set('plop-cats', chosen);
