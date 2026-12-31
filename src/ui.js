@@ -11,7 +11,7 @@ import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
 import {t, translate} from './lang.js';
 import {setMusic, setStyle as setTune, onSong, hush, playing} from './music/player.js';
-import {catsFrom, isLucky, herdFrom} from './cats.js';
+import {catsFrom, isLucky, inherit, herdFrom} from './cats.js';
 import {volumeFrom, musicFrom, styleFrom, songsFrom, songAfter, muffled} from './soundtrack.js';
 import {force, warner, unlock, setHidden, setSound, quiet, sound} from './sound.js';
 import {PLAYS_MAX, logFrom, startRound, resumes, closeRound, setOn, clearLog, logSwitch, logDrop, logTick, logSpeed,
@@ -182,7 +182,7 @@ function advance() {
       if (e.type === 'merge') {
         if (e.level !== null) sound('merge', e.level + 1);  // the big plop has its own sound, at its end
         painter.join(e.id, e.gone);
-        if (herd.delete(e.gone)) herd.add(e.id);
+        inherit(herd, game.seed, e.id, e.gone);
         biggest = Math.max(biggest, e.level);  // null counts as 0
         if (e.level >= known) learn([e]);
       }

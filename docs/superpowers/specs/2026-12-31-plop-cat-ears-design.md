@@ -19,8 +19,9 @@ the ears are one more matter of looks, so everything about looks gets a sheet of
 ## The three choices
 
 - **No cats:** slimes as before.
-- **Occasional cats:** about one dropped slime in six has ears. When two merge and one of them has ears, the new slime has
-  them too.
+- **Occasional cats:** about one dropped slime in twelve has ears. When two merge, the new slime takes after either of
+  them, by chance and half and half: two cats give a cat, a cat and a normal slime either. So the jar does not fill with
+  cats over a round.
 - **It’s full of cats!:** every slime has ears, in every style and theme.
 
 Until a player chooses ears, they go with the style: “Occasional cats” with the jar cat, which is the style at the start, and

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createEars, moveEars, withEars, withOldEars} from '../src/ears.js';
-import {CATS, catsFrom, isLucky, herdFrom} from '../src/cats.js';
+import {CATS, catsFrom, isLucky, inherit, herdFrom} from '../src/cats.js';
 import {createPainter} from '../src/draw.js';
 import {layout} from '../src/scene.js';
 import {themeOf} from '../src/themes.js';
@@ -170,6 +170,26 @@ test('ears follow the choice at once, also in a jar at rest, and those of a new 
   for (let i = 0; i < 120; i++) { step(world); paint(1, all); }
   assert.equal(shown, 2);
   assert.equal(paint(0).shown, 0);
+  // A cat whose new slime is none: its ears lie down, they do not vanish at once.
+  const c = addBody(world, 4, world.bodies[0].x + 80, JAR.h - RADII[4], 0), first = id => id === a.id;
+  for (let i = 0; i < 300; i++) { step(world); paint(1, first); }
+  assert.equal(shown, 2);
+  assert.ok(startMerge(world, a.id, c.id, 5));
+  painter.join(a.id, c.id);
+  assert.ok(paint(1, () => false).shown > 0);
+  while (world.bodies[0].merge) { step(world); paint(1, () => false); }
+  assert.equal(paint(1, () => false).shown, 0);
+});
+
+test('a new slime takes after either of the two that merge', () => {
+  let heirs = 0;
+  for (let gone = 1; gone <= 400; gone++) {
+    const both = new Set([0, gone]), none = new Set(), one = new Set([gone % 2 ? 0 : gone]);
+    for (const herd of [both, none, one]) inherit(herd, 7, 0, gone);
+    assert.deepEqual([[...both], none.size, one.has(gone)], [[0], 0, false]);
+    heirs += one.size;
+  }
+  assert.ok(heirs > 160 && heirs < 240, `${heirs}`);
 });
 
 test('the ears go with the style until the player chooses', () => {
@@ -180,10 +200,10 @@ test('the ears go with the style until the player chooses', () => {
   for (const choice of CATS) for (const style of ['cat', 'goo']) assert.equal(catsFrom(choice, style), choice);
 });
 
-test('about one slime in six is an occasional cat, and stays one in a saved round', () => {
+test('about one slime in twelve is an occasional cat, and stays one in a saved round', () => {
   const bodies = Array.from({length: 600}, (_, i) => ({id: i + 1}));
   const cats = bodies.map(b => b.id).filter(id => isLucky(Date.UTC(2026, 11, 31), id));
-  assert.ok(cats.length > 70 && cats.length < 130, `${cats.length}`);
+  assert.ok(cats.length > 30 && cats.length < 70, `${cats.length}`);
   assert.deepEqual([...herdFrom(JSON.parse(JSON.stringify(cats)), bodies)], cats);
   assert.deepEqual([...herdFrom([2, 9, '1', null, {}], bodies.slice(0, 3))], [2]);
   for (const broken of [undefined, null, 7, 'cats', {length: 2}]) assert.equal(herdFrom(broken, bodies).size, 0);

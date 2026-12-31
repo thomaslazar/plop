@@ -353,7 +353,10 @@ export function createPainter(canvas, calm = false) {
   }
   // Moves the ears of all slimes that have some, and returns whether one still moves.
   function prick(cats, steps) {
-    for (const id of heads.keys()) if (!byId.has(id) || !cats?.(id)) heads.delete(id);
+    for (const [id, head] of heads) {
+      // The ears of two that merge lie down first, also when the new slime has none.
+      if (!cats?.(id) && !(byId.get(id)?.merge && head.old?.some(Boolean)) || !byId.has(id)) heads.delete(id);
+    }
     let moving = false;
     if (cats) for (const b of world.bodies) {
       if (!cats(b.id)) continue;

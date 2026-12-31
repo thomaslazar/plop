@@ -103,8 +103,8 @@ Read before changing behaviour:
   - `withEars` puts them into an outline, `withOldEars` those of two merging slimes, which lie down in the first third of
     the merge. The new ones wait flat until it is over. Highlight, bubbles, goo and halo use the bare outline.
   - While any slime has ears, big slimes are painted first and small ones last.
-- `src/cats.js`: which slimes are cats, pure: the choice (`catsFrom`), the occasional cats (`isLucky`, by seed and id)
-  and those of a saved round (`herdFrom`). `src/ui.js` keeps the `herd` of the round whatever the choice is, and passes
+- `src/cats.js`: which slimes are cats, pure: the choice (`catsFrom`), the occasional cats (`isLucky`, by seed and id),
+  who has ears after a merge (`inherit`) and those of a saved round (`herdFrom`). `src/ui.js` keeps the `herd` of the round whatever the choice is, and passes
   ears on where it calls `join`. The hanging slime will get the id `world.nextId`, the next one that plus 1: nothing but
   `addBody` may take ids.
 - `src/themes.js`: the four themes as data (`THEMES`, fields at the top of the file), `themeOf(id)`. Pure. No colour of
