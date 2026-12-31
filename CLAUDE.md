@@ -202,13 +202,14 @@ Read before changing behaviour:
 - `sw.js`: offline play. Its `install` keeps one whole version, nothing else writes to the cache. The deployment
   replaces `plop-dev`, `'src/` and `'style.css'` in it, so keep these spellings. Files in `src/`, `lang/`, `sounds/`,
   `index.html`, `style.css` or the manifest that are missing in `SHELL` fail `tests/offline.test.mjs`.
-- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `ears`
-  (clear of other slimes, at rest with the pile, no leaps in a merge, the choice of cats), `themes` (contrast), `layout` (the screen on every phone), `styles` (every style in every theme on every phone), `body` (one
-  slime), `pile`, `merge`, `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing
-  through a pile), `sleep` (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and
-  lose clocks), `sound` (pops and the player of the music, with a stand-in for Web Audio), `music` (songs and
-  their notes), `soundtrack` (settings, next songs, when the music is muffled), `save`. `shape.mjs` holds the
-  shared helpers. Keep slow tests spread over the files, which run in parallel.
+- `tests/`: `loop`, `aim`, `speed`, `draw` (the shape helpers, where goo may be, and changing the theme), `ears` (clear
+  of other slimes, at rest with the pile, no leaps in a merge, the choice of cats), `themes` (contrast), `layout` (the
+  screen on every phone), `styles` (every style in every theme on every phone), `body` (one slime), `pile`, `merge`,
+  `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep`
+  (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose clocks), `sound`
+  (pops and the player of the music, with a stand-in for Web Audio), `music` (songs and their notes), `soundtrack`
+  (settings, next songs, when the music is muffled), `save`. `shape.mjs` holds the shared helpers. Keep slow tests
+  spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the
   slimes, `art/ui-mockup.html` for the styles, menu and end of a round, `art/sounds.html` for the sounds and
   `art/music/index.html` for the music, with its own copy of the modules (run `python3 -m http.server 8090` in the root of

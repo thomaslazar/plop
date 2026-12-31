@@ -176,6 +176,7 @@ export function withOldEars(p, {t, ax, ay, bx, by}, r, old) {
   if (t >= DOWN) return null;
   const u = t / DOWN, down = u * u * (3 - 2 * u);
   return insert(p, old.flatMap((ears, i) => (ears ?? []).map(({side, bend, off, high, wide}) => {
+    if (off === undefined) return null;  // it has not looked for its place since the last merge, so it still lies flat
     const x = (i ? bx : ax) + off, y = (i ? by : ay) - high, fold = bend + down * ((Math.sign(bend) || side) - bend);
     // The halves change their shape: where the foot no longer fits on, it moves in on the head.
     for (let k = 0; k < SHIFTS; k++) {

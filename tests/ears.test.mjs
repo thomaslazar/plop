@@ -119,6 +119,26 @@ test('all through a merge or a plop no outline tears and no ear leaps', () => {
   }
 });
 
+test('a slime that merges again right after a merge keeps a sound outline', () => {
+  const world = createWorld(), ears = new Map(), r = RADII[3];
+  const [a, b] = [100, 100 + 2 * r].map(x => addBody(world, 3, x, JAR.h - r, 0));
+  moveAll(ears, world);
+  assert.ok(startMerge(world, a.id, b.id, 4));
+  ears.set(a.id, createEars());  // as the painter does
+  let joined;
+  while ((joined = world.bodies[0]).merge) { moveAll(ears, world, 1); step(world); }
+  joined.vy += 600;  // a jolt that lifts both ears a little, before both have looked for their place
+  moveAll(ears, world);
+  const next = addBody(world, 4, joined.x + 2 * RADII[4], joined.y, 0);
+  moveAll(ears, world, 0);
+  const old = [joined, next].map(o => ears.get(o.id).ears);
+  assert.ok(old[0].every(e => Math.abs(e.bend) < 1), 'both ears have moved');
+  assert.ok(startMerge(world, joined.id, next.id, 5));
+  for (let m; (m = world.bodies[0]).merge; step(world)) {
+    assertSane(withOldEars(outline(m), m.merge, RADII[4], old), outline(m));
+  }
+});
+
 test('ears follow the choice at once, also in a jar at rest, and those of a new slime come after its merge', () => {
   // Counts the insides of ears: only they have this colour.
   let shown = 0;
