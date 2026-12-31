@@ -5,7 +5,7 @@ import {CATS, catsFrom, isLucky, inherit, herdFrom} from '../src/cats.js';
 import {createPainter} from '../src/draw.js';
 import {layout} from '../src/scene.js';
 import {themeOf} from '../src/themes.js';
-import {createGame, drop, tick} from '../src/core.js';
+import {createGame, drop, tick, levelOf} from '../src/core.js';
 import {JAR, RADII, createWorld, addBody, step, outline, contacts, startMerge, removeBody} from '../src/body.js';
 import {box, depth, random, run} from './shape.mjs';
 
@@ -181,12 +181,14 @@ test('ears follow the choice at once, also in a jar at rest, and those of a new 
   assert.equal(paint(1, () => false).shown, 0);
 });
 
-test('a new slime takes after either of the two that merge', () => {
+test('a dropped cat passes its ears on at its first merge, later the new slime takes after either of the two', () => {
   let heirs = 0;
-  for (let gone = 1; gone <= 400; gone++) {
-    const both = new Set([0, gone]), none = new Set(), one = new Set([gone % 2 ? 0 : gone]);
-    for (const herd of [both, none, one]) inherit(herd, 7, 0, gone);
-    assert.deepEqual([[...both], none.size, one.has(gone)], [[0], 0, false]);
+  for (let gone = 2; gone <= 401; gone++) {
+    // Level 8 is far above what drops.
+    const both = new Set([1, gone]), none = new Set(), one = new Set([gone % 2 ? 1 : gone]), fresh = new Set([gone]);
+    for (const herd of [both, none, one]) inherit(herd, 7, {id: 1, gone, level: 8});
+    inherit(fresh, 7, {id: 1, gone, level: levelOf(7, gone - 1) + 1});
+    assert.deepEqual([[...both], none.size, one.has(gone), [...fresh]], [[1], 0, false, [1]]);
     heirs += one.size;
   }
   assert.ok(heirs > 160 && heirs < 240, `${heirs}`);

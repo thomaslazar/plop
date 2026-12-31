@@ -182,7 +182,7 @@ function advance() {
       if (e.type === 'merge') {
         if (e.level !== null) sound('merge', e.level + 1);  // the big plop has its own sound, at its end
         painter.join(e.id, e.gone);
-        inherit(herd, game.seed, e.id, e.gone);
+        inherit(herd, game.seed, e);
         biggest = Math.max(biggest, e.level);  // null counts as 0
         if (e.level >= known) learn([e]);
       }
