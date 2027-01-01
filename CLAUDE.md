@@ -33,8 +33,8 @@ Read before changing behaviour:
   audio samples, worlds or other big data to `assert.equal` or `deepEqual`: when they fail, they print all of it. Use
   `assert.ok(a === b)`, or compare a length or a sum. Before breaking code on purpose to see a test fail, check that.
 - Deploy: `.github/workflows/pages.yml` tests and publishes to <https://thomaslazar.github.io/plop/> on a push to
-  `master`, and for now also to `feat/first-version`: every push there replaces the live prototype. Another branch has
-  to be added there and allowed in the `github-pages` environment. There are no version numbers: the workflow writes the
+  `master`, and only there: every push replaces the live game. To publish another branch, add it there and allow it in
+  the `github-pages` environment. There are no version numbers: the workflow writes the
   date and time of the deployment (German time) into `BUILD` in `src/ui.js`, which the menu and the play log show.
 - Physics speed: `node tools/bench.mjs` prints ms per step for a jar of 40 slimes, settled and busy, sticky
   and not. Limit: 0.8 while busy, currently about 0.67. A settled jar costs next to nothing, because `step` skips it once every slime sleeps.
