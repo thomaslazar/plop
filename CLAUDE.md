@@ -194,6 +194,7 @@ Read before changing behaviour:
     (0 to 100, 70 for nonsense), `plop-music` (`on`, `off`; written at the first start, `off` if `plop-sound` is),
     `plop-music-volume` (0 to 100, 50 for nonsense), `plop-music-style` (`toybox`, `candy`, `tea`), `plop-songs` (JSON:
     the next number of each style, 1 to 1000, written when a song starts), `plop-theme` (a key of `THEMES`),
+    `plop-lang` (`en`, `de`; only once the player has chosen, otherwise the language of the phone counts),
     `plop-style` (the `id` of a style), `plop-cats` (`none`, `some`, `all`; only once the player has chosen),
     `plop-sizes` (how many sizes have been made, 5 to 10), `plop-plays` (see `src/plays.js`). There may be a second tab:
     read `plop-best`, `plop-sizes` and `plop-songs` again before writing them.
@@ -202,7 +203,9 @@ Read before changing behaviour:
     stickiness and only while slimes move; “physics max” is the busiest half second.
 - `fonts/`: Baloo 2 (Latin, weights 600 to 800) and Patrick Hand (one weight), with their licences (OFL). Text on a
   canvas is painted again once they have loaded.
-- `src/lang.js`, `lang/en.json`: the texts: `t(key, values)`, and `data-t` and `data-label` in `index.html`.
+- `src/lang.js`, `lang/en.json`, `lang/de.json`: the texts: `t(key, values)`, and `data-t` and `data-label` in `index.html`.
+  Both languages are loaded at the start. `setLang` in `src/ui.js` switches at once: a text set from code has to be set
+  again there. German is often longer: measure the sheets in both. The link preview and the manifest are English only.
 - `manifest.webmanifest`, `icons/`: home screen icons, and `og.png` (1200 x 630), the link preview card. The
   pictures are rendered from `tools/icon.html` (parameters at its top), which uses the painter, the scenery and `ear` of the
   game, with the dev server running:
@@ -219,7 +222,7 @@ Read before changing behaviour:
   `plop`, `plays`, `rapid` (fast drops, overfull jar), `squeeze` (narrow gaps, slimes passing through a pile), `sleep`
   (finished games come to rest), `sticky` (joined slimes, and the switch), `core` (points and lose clocks), `sound`
   (pops and the player of the music, with a stand-in for Web Audio), `music` (songs and their notes), `soundtrack`
-  (settings, next songs, when the music is muffled), `save`. `shape.mjs` holds the shared helpers. Keep slow tests
+  (settings, next songs, when the music is muffled), `save`, `lang` (no text missing, which language). `shape.mjs` holds the shared helpers. Keep slow tests
   spread over the files, which run in parallel.
 - `docs/`: `superpowers/` holds the specs and plans; `art/slime-mockup.html` is the reference for the
   slimes, `art/ui-mockup.html` for the styles, menu and end of a round, `art/sounds.html` for the sounds and

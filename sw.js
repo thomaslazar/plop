@@ -3,7 +3,7 @@
 // comes from the cache at once, as do the fonts. All others come from the server, past the browser's own cache, and from the cache when
 // offline or when no answer arrives within 3 s.
 const CACHE = 'plop-dev';
-const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lang/en.json',
+const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lang/de.json', 'lang/en.json',
   'src/aim.js', 'src/body.js', 'src/cats.js', 'src/core.js', 'src/draw.js', 'src/ears.js', 'src/lang.js',
   'src/loop.js', 'src/merge.js',
   'src/music/compose.js', 'src/music/drums.js', 'src/music/instruments.js', 'src/music/melody.js',

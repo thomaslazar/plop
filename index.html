@@ -60,6 +60,11 @@ try {
     <button type="button" id="looksButton" class="quiet" data-t="style"></button>
     <button type="button" id="audioButton" class="quiet" data-t="audio"></button>
   </div>
+  <div id="language" role="radiogroup" aria-labelledby="languageTitle">
+    <p id="languageTitle" data-t="language"></p>
+    <label><input type="radio" name="language" value="de"><span lang="de" data-t="de"></span></label>
+    <label><input type="radio" name="language" value="en"><span lang="en" data-t="en"></span></label>
+  </div>
   <button type="button" id="moreButton" class="plain" data-t="more"></button>
 </form></dialog>
 <dialog id="looks" aria-labelledby="looksTitle"><canvas class="crown" aria-hidden="true"></canvas><form method="dialog">

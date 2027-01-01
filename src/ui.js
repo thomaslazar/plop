@@ -9,7 +9,7 @@ import {themeOf} from './themes.js';
 import {stepsDue} from './loop.js';
 import {aim} from './aim.js';
 import {startCount, countFrame} from './speed.js';
-import {t, translate} from './lang.js';
+import {t, translate, langFrom} from './lang.js';
 import {setMusic, setStyle as setTune, onSong, hush, playing} from './music/player.js';
 import {catsFrom, isLucky, inherit, herdFrom} from './cats.js';
 import {volumeFrom, musicFrom, styleFrom, songsFrom, songAfter, muffled} from './soundtrack.js';
@@ -227,6 +227,14 @@ function showSlimes() {
   prize.show(biggest, 126, devicePixelRatio, cats === 'all' ? 42 : 48, cats === 'all');
   $('biggest').setAttribute('aria-label', t('biggest', {n: biggest + 1}));
 }
+// All texts, also those that change during the game. The sheet of a lost round cannot be open then.
+function setLang(code) {
+  translate(code);
+  $('build').textContent = t('build', {at: BUILD});
+  $('language').querySelector(`[value=${code}]`).checked = true;
+  showLog(); showSong();
+  if (game) { showHand(); showScore(); showSlimes(); }
+}
 // Colours the jar, the next slime, the page and the sheets.
 function setTheme(id) {
   const theme = themeOf(id), {style, dataset} = document.documentElement;
@@ -405,6 +413,10 @@ $('log').addEventListener('change', () => {
   savePlays();
   showLog();
 });
+$('language').addEventListener('change', e => {
+  setLang(e.target.value);
+  store.set('plop-lang', e.target.value);
+});
 $('download').addEventListener('click', download);
 $('clear').addEventListener('click', () => cover($('wipe')));
 $('wiped').addEventListener('click', () => { clearLog(plays); savePlays(); showLog(); });
@@ -551,11 +563,9 @@ function frame(now) {
   count(now, moved, middle - start, performance.now() - middle);
 }
 
-translate();
 setSound(audible, volume);
 setMusic(musical, loudness);
 setTune(tune, nextSong(tune));
-$('build').textContent = t('build', {at: BUILD});
 $('dev').hidden = !dev;
 $('fill').addEventListener('click', () => {
   save();
@@ -565,9 +575,10 @@ $('fill').addEventListener('click', () => {
 for (const {id} of STYLES) {
   const label = document.createElement('label');
   label.innerHTML = `<input type="radio" name="style" value="${id}"><canvas></canvas>`;
-  label.firstChild.setAttribute('aria-label', t(id));
+  label.firstChild.dataset.label = id;
   $('styles').append(label);
 }
+setLang(langFrom(store.get('plop-lang'), navigator.languages));
 setTheme(store.get('plop-theme'));
 setStyle(store.get('plop-style'));
 for (const input of $('themes').querySelectorAll('input')) {  // each choice is a slime in its theme
