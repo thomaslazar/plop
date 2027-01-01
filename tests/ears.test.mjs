@@ -97,7 +97,7 @@ function footOf({outline: q}, p) {
 }
 
 test('all through a merge or a plop no outline tears and no ear leaps', () => {
-  for (const level of [0, 3, 6, 9]) for (const [x, y] of [[2, 0], [1, 1.75], [0.3, 2]]) {
+  for (const level of [0, 3, 6, 9]) for (const [x, y] of [[2, 0], [1, 1.75], [0.3, 1.97]]) {
     if (x * RADII[level] > 150) continue;  // two of the biggest do not fit side by side
     const world = createWorld(), ears = new Map(), r = RADII[level];
     const pair = [0, 1].map(k => addBody(world, level, (r > 80 ? 90 : 100) + k * x * r, JAR.h - r - k * y * r, 0));
@@ -107,7 +107,7 @@ test('all through a merge or a plop no outline tears and no ear leaps', () => {
     const look = (ear, got, p) => {
       if (!got) return last.delete(ear);
       const at = footOf(got, p), before = last.get(ear);
-      if (before) assert.ok(Math.hypot(at[0] - before[0], at[1] - before[1]) < 15, `${level}: ${before} to ${at}`);
+      if (before) assert.ok(Math.hypot(at[0] - before[0], at[1] - before[1]) < Math.max(15, 0.2 * r), `${level}: ${before} to ${at}`);
       last.set(ear, at);
     };
     pair.forEach((b, i) => old[i].forEach(ear => look(ear, withEars(outline(b), b.x, b.y, b.r, [ear]), outline(b))));

@@ -1,7 +1,7 @@
 // The rules, on small worlds. The clock tests hold slimes in place, whatever the physics does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {JAR, RADII, STEP, addBody, top} from '../src/body.js';
+import {JAR, RADII, STEP, addBody, spawnY, top} from '../src/body.js';
 import {levelOf, createGame, current, upcoming, drop, tick, danger, saveGame, LOSE} from '../src/core.js';
 import {stepsDue} from '../src/loop.js';
 import {get, seconds} from './shape.mjs';
@@ -123,4 +123,18 @@ test('a big plop that has not popped yet still gives its points when the round e
   for (const side of [-1, 1]) addBody(game.world, 9, JAR.w / 2 + side * 60, JAR.h - RADII[9], 0);
   assert.deepEqual(hold(game, b, LIMIT - 1, 0.1).filter(type => type !== 'land'), ['merge', 'plop', 'over']);
   assert.equal(game.score, 100);
+});
+
+test('a slime that falls on one of its kind merges, sticky or not', () => {
+  // Some hits push the two apart again within the step.
+  for (const sticky of [true, false]) for (const level of [0, 1, 2, 3]) for (const off of [-0.7, -0.3, 0, 0.1, 0.6]) {
+    const game = createGame(1, sticky), {world} = game, r = RADII[level];
+    addBody(world, level, JAR.w / 2, JAR.h - r, 0);
+    for (let i = 0; i < 100; i++) tick(game);
+    const x = JAR.w / 2 + off * r;
+    addBody(world, level, x, spawnY(world, level, x), 600);
+    let merged = false;
+    for (let i = 0; i < 120 && !merged; i++) merged = tick(game).some(e => e.type === 'merge');
+    assert.ok(merged, `sticky ${sticky}, level ${level}, ${off} off the middle`);
+  }
 });

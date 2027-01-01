@@ -73,6 +73,8 @@ Read before changing behaviour:
 - `src/merge.js`: merging and the big plop. Other files import `startMerge` from `body.js`; the two import each other.
   - Nothing merges by itself: the caller goes through `contacts(world)`, compares levels and calls `startMerge` (`level`
     null for the plop). Ids later in the same list may be gone by then.
+  - `contacts` also lists slimes up to `MET` apart that no longer draw nearer: a hit may push two apart within its step,
+    and two alike would bounce off each other.
   - The joined slime keeps the first id and replaces both at once. While `body.merge` is set, its outline has more points
     than usual and `body.merge` has the two old centres for the faces.
 - `src/loop.js`: how many physics steps a frame runs (`stepsDue`). `src/aim.js`: touches to aiming and drops (`aim`).

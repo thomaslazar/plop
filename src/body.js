@@ -102,6 +102,7 @@ const JUMP = 15;        // no point moves further than this in one step
 const HIT = 250;        // most that one step may change the speed of a slime slower than this, units/s
 const LIFT = 200;       // no slime rises faster than this, units/s, and no merge pushes one faster in any direction
 export const TOUCH = 1;        // skins this close touch
+const MET = 3;          // and these have, unless the two still draw nearer: a hit may push them apart within its step
 const GAP = 2;          // between a new slime and the rim or the slime under it
 const AROUND = 3;       // edges to look at on both sides for the nearest one
 const REACH = 4;        // how far around a slime to look for points of others, once per step
@@ -794,26 +795,29 @@ export function threads(world) {
       {a: a.id, b: b.id, ax: a.p[i], ay: a.p[i + 1], bx: b.p[j], by: b.p[j + 1], strength}));
 }
 
-// Pairs of ids of touching slimes of any level, the closest pair (for its size) first. Merging ones are left out.
+// Pairs of ids of slimes of any level that touch or have just touched (MET), the closest pair (for its size) first.
+// Merging ones are left out.
 export function contacts(world) {
   const free = world.bodies.filter(b => !b.merge), pairs = [];
-  for (const b of free) findBox(b, TOUCH);
+  for (const b of free) findBox(b, MET);
   for (let j = 1; j < free.length; j++) for (let i = 0; i < j; i++) {
     const a = free[i], b = free[j];
-    if (!meet(a, b) || !(touches(a, b) || touches(b, a))) continue;
+    if (!meet(a, b)) continue;
+    const nearer = (b.vx - a.vx) * (b.x - a.x) + (b.vy - a.vy) * (b.y - a.y) < 0, gap = nearer ? TOUCH : MET;
+    if (!touches(a, b, gap) && !touches(b, a, gap)) continue;
     pairs.push({ids: [a.id, b.id], far: Math.hypot(a.x - b.x, a.y - b.y) / (a.r + b.r)});
   }
   return pairs.sort((a, b) => a.far - b.far).map(pair => pair.ids);
 }
 
-function touches(a, b) {
+function touches(a, b, gap) {
   const {p, n} = a;
   let edge = 0;
   for (let i = 0; i < 2 * n; i += 2) {
     const x = p[i], y = p[i + 1];
     if (x < b.l || x > b.rt || y < b.t || y > b.bt) continue;
     edge = findEdge(b, x, y, edge);
-    if (within >= 0 || within > -TOUCH && findFoot(b, edge, x, y) <= TOUCH) return true;
+    if (within >= 0 || within > -gap && findFoot(b, edge, x, y) <= gap) return true;
   }
   return false;
 }
